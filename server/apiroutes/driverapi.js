@@ -203,6 +203,8 @@ function buildVehicleDetailsUpdate(body) {
     amenities: parseVehicleAmenities(firstDefined(body.amenities, body.amenitites)),
     amenitites: parseVehicleAmenities(firstDefined(body.amenitites, body.amenities)),
     vehicle_number: firstDefined(body.vehicle_number, body.vehicle_registration_number),
+    vehicle_chasis_number: body.vehicle_chasis_number,
+    vehicle_registration_date: body.vehicle_registration_date,
     licence_no: firstDefined(body.licence_no, body.license_no, body.driver_license_number),
     licence_date: firstDefined(body.licence_date, body.license_date, body.license_expiry_date),
     insurance_no: body.insurance_no,
@@ -1370,6 +1372,8 @@ router.get('/admindatas', function (req, res, next) {
 
 /* driver's new cab */
 router.get('/getvehicledetails/:userid', function (req, res) {
+  passport.authenticate('jwt', { session: false }, function (_err, user) {
+  if (!user || String(user._id) !== String(req.params.userid || '')) return res.status(401).json({ status: 'false', message: 'Unauthorized access' });
   if (!req.params.userid) {
     res.json({
       status: "false",
@@ -1398,7 +1402,10 @@ router.get('/getvehicledetails/:userid', function (req, res) {
                 let result = vehicles.toObject();
                 result.status = "true";
                 result.vehicle_details = completionStatus;
-                res.json(result);
+                Driver.findById(req.params.userid).select('licence_category').lean().exec().then(function (driver) {
+                  result.licence_category = driver && driver.licence_category || '';
+                  res.json(result);
+                }).catch(function () { senderr(res); });
               })
               .catch(function () {
                 senderr(res);
@@ -1418,9 +1425,19 @@ router.get('/getvehicledetails/:userid', function (req, res) {
         });
       })
   }
+  })(req, res);
 });
 
 router.post('/postvehicledetails', function (req, res) {
+  passport.authenticate('jwt', { session: false }, function (_err, user) {
+  if (!user || String(user._id) !== String(req.body.user_id || '')) return res.status(401).json({ status: 'false', message: 'Unauthorized access' });
+  if (typeof req.body.vehicle_registration_date !== 'undefined') {
+    const date = String(req.body.vehicle_registration_date).trim();
+    const parsed = new Date(date + 'T00:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date || parsed.getTime() > Date.now()) {
+      return res.status(400).json({ status: 'false', message: 'Enter a valid vehicle registration date in YYYY-MM-DD format' });
+    }
+  }
   if (!req.body.user_id) {
     res.json({
       status: "false",
@@ -1448,12 +1465,22 @@ router.post('/postvehicledetails', function (req, res) {
           upsert: true,
           setDefaultsOnInsert: true
         }).exec().then(function (vehicles) {
-          return syncVehicleDetailsStatus(req.body.user_id, vehicles).then(function (completionStatus) {
+          let driverUpdate = {};
+          if (typeof req.body.licence_no === 'string' && req.body.licence_no.trim()) driverUpdate.driver_license_number = req.body.licence_no.trim();
+          if (typeof req.body.licence_category === 'string' && req.body.licence_category.trim()) driverUpdate.licence_category = req.body.licence_category.trim();
+          return Driver.findByIdAndUpdate(req.body.user_id, { $set: driverUpdate }, { new: true }).exec().then(function (driver) {
+            if (!driver) throw new Error('Driver not found');
+            return syncVehicleDetailsStatus(req.body.user_id, vehicles);
+          }).then(function (completionStatus) {
+            cetsSyncService.enqueueDriverSync(req.body.user_id, "driver_details_update").catch(function (syncError) {
+              console.error("CeTS driver sync enqueue failed:", syncError);
+            });
             cetsSyncService.enqueueVehicleSync(vehicles._id, existingVehicle ? "vehicle_details_update" : "vehicle_details_create").catch(function (syncError) {
               console.error("CeTS vehicle sync enqueue failed:", syncError);
             });
             return res.json({
               status: "true",
+              latra_fields_saved: String(Boolean(vehicles.vehicle_chasis_number && vehicles.vehicle_registration_date && driverUpdate.driver_license_number && driverUpdate.licence_category)),
               vehicle_details: completionStatus,
               message: existingVehicle ? "Vehicle updated successfully" : "Vehicle saved successfully"
             });
@@ -1467,6 +1494,7 @@ router.post('/postvehicledetails', function (req, res) {
         });
       })
   }
+  })(req, res);
 });
 
 /* change password */
@@ -3546,23 +3574,6 @@ router.post('/whereiam', function (req, res) {
             driver_id: driver._id,
             ridestatus: requiredCurrentStatus,
             onride_otp: req.body.onride_otp
-          });
-          //let querystring = [{ ridestatus: 'ontheway' }];
-          //querystring = [{ ridestatus: 'ontheway' }, { ridestatus: 'onride' }];
-          ridequery = Rides.find({
-            driver_id: req.body.user_id
-          }).or({
-            ridestatus: 'ontheway'
-          }).or({
-            ridestatus: 'onride'
-          });
-          ridequery.exec(function (err, rides) {
-            rides.forEach(function (rec) {
-              if (rec._id != req.body.onride_id) {
-                rec.ridestatus = 'cancelled';
-                rec.save();
-              }
-            });
           });
         } else {
           query = Rides.findOne({
