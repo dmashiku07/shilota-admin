@@ -29,3 +29,9 @@ test('failed save does not report success or add an unsaved marker as saved', ()
  panel.service.saveTollLocation = () => ({ subscribe: ({ error }) => error({ status: 403 }) }); panel.save();
  assert.match(panel.message, /Sign in again/); assert.equal(panel.locations.length, 0); assert.equal(panel.saving, false);
 });
+
+test('direction controls move the map and Tanzania restores a national view', () => {
+ const panel = fixture(); const start = panel.center.lon; panel.panMap(1, 0); assert.ok(panel.center.lon > start); panel.panMap(-1, 0); assert.ok(Math.abs(panel.center.lon - start) < 1e-8);
+ const lat = panel.center.lat; panel.panMap(0, -1); assert.ok(panel.center.lat > lat);
+ panel.centerTanzania(); assert.equal(panel.zoom, 5); assert.equal(panel.center.lat, -6.369); assert.equal(panel.center.lon, 34.8888);
+});

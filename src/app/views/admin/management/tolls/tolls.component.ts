@@ -50,12 +50,18 @@ export class TollsComponent implements OnInit {
     if (Math.hypot(dx, dy) < 4 && !this.pan.moved) return;
     this.pan.moved = true;
     const scale = 256 * Math.pow(2, this.zoom), x = this.pan.centerX - dx, y = this.pan.centerY - dy;
-    const lon = ((x / scale * 360 + 180) % 360 + 360) % 360 - 180;
+    const lon = ((x / scale * 360) % 360 + 360) % 360 - 180;
     const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * y / scale))) * 180 / Math.PI;
     this.center = { lat: Math.max(-85, Math.min(85, lat)), lon };
   }
   endPan() { this.suppressClick = !!this.pan?.moved; this.pan = null; }
   zoomWithWheel(event: WheelEvent) { event.preventDefault(); this.changeZoom(event.deltaY < 0 ? 1 : -1); }
+  centerTanzania() { this.center = { lat: -6.369, lon: 34.8888 }; this.zoom = 5; }
+  panMap(dx: number, dy: number) {
+    const current = this.world(this.center.lat, this.center.lon), scale = 256 * Math.pow(2, this.zoom);
+    const x = current.x + dx * 120, y = Math.max(0, Math.min(scale, current.y + dy * 120));
+    this.center = { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / scale))) * 180 / Math.PI, lon: ((x / scale * 360) % 360 + 360) % 360 - 180 };
+  }
   load() {
     this.service.getTollLocations().subscribe({
       next: (data: any) => {

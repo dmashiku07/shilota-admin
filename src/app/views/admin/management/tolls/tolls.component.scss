@@ -17,3 +17,9 @@
 .toll-search label { display:block; font-weight:600; }
 .toll-search div { display:flex; gap:8px; }
 .toll-search input { flex:1; }
+
+.map-controls { display:flex; flex-direction:column; gap:4px; }
+.map-zoom-controls { display:flex; gap:4px; }
+.map-zoom-controls button, .map-direction-controls button { min-width:34px; min-height:34px; padding:4px; }
+.map-direction-controls { display:grid; grid-template-columns:repeat(3,34px); grid-template-rows:repeat(3,34px); gap:2px; }
+.map-wide-control { padding:4px 7px; font-size:12px; }

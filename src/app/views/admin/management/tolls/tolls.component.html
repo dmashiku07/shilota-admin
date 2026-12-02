@@ -21,7 +21,16 @@
         </button>
       </ng-container>
       <button *ngIf="showDraftMarker && point(selected).left >= 0 && point(selected).left <= 512 && point(selected).top >= 0 && point(selected).top <= 512" type="button" class="toll-marker" [style.left.%]="point(selected).left / 512 * 100" [style.top.%]="point(selected).top / 512 * 100" aria-label="Selected unsaved toll location" (click)="$event.stopPropagation()"><span class="toll-pin" aria-hidden="true">●</span><span class="toll-tooltip">Selected location — save to add it</span></button>
-      <div class="map-controls" (click)="$event.stopPropagation()"><button class="btn btn-light" (click)="changeZoom(1)">+</button><button class="btn btn-light" (click)="changeZoom(-1)">−</button><button class="btn btn-light" (click)="fitLocations()">Show all</button></div>
+      <div class="map-controls" (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation()">
+        <div class="map-zoom-controls"><button type="button" class="btn btn-light" aria-label="Zoom in" (click)="changeZoom(1)">+</button><button type="button" class="btn btn-light" aria-label="Zoom out" (click)="changeZoom(-1)">−</button></div>
+        <div class="map-direction-controls" aria-label="Move map">
+          <span></span><button type="button" class="btn btn-light" aria-label="Move map north" (click)="panMap(0,-1)">▲</button><span></span>
+          <button type="button" class="btn btn-light" aria-label="Move map west" (click)="panMap(-1,0)">◀</button><span></span><button type="button" class="btn btn-light" aria-label="Move map east" (click)="panMap(1,0)">▶</button>
+          <span></span><button type="button" class="btn btn-light" aria-label="Move map south" (click)="panMap(0,1)">▼</button><span></span>
+        </div>
+        <button type="button" class="btn btn-light map-wide-control" (click)="centerTanzania()">Tanzania</button>
+        <button type="button" class="btn btn-light map-wide-control" (click)="fitLocations()">Show all</button>
+      </div>
       <small style="position:absolute;bottom:0;right:0;background:white">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></small>
     </div><p>Drag to move the map. Search for a place or click the map to position the selected toll point. Only verified active locations and applicable rates are used for route estimates.</p>
     <div *ngIf="ratesByVehicle.length" class="mt-3"><h3>Rates by vehicle type</h3><p *ngFor="let group of ratesByVehicle">{{ group.name }} · {{ group.count }} rate(s) · TSh {{ group.min }}<span *ngIf="group.max !== group.min">–{{ group.max }}</span></p><small>Recorded rates across active, draft and inactive locations; check a location's status before using its rate.</small></div>
