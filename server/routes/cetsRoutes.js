@@ -227,7 +227,7 @@ function inferMissingFields(submission) {
   const overrides = submission.payload_overrides || {};
   return (CORRECTION_FIELDS[submission.submission_type] || []).filter(function (key) {
     if (key === "operator") {
-      return !overrides.operator && !payload.operator && (responseData.operator === null || responseData.operator === "" || !Object.prototype.hasOwnProperty.call(payload, "operator"));
+      return false; // Confirmed daily reports have been accepted without this field.
     }
     return payload[key] === null || payload[key] === "" || typeof payload[key] === "undefined";
   });
