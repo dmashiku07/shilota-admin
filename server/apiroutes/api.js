@@ -122,6 +122,7 @@ const {
 } = require("../services/rideOfferService");
 const { roundCustomerPayableAmount } = require("../utils/pricing");
 const { getRoadRoute } = require("../services/routeGeometryService");
+const { automaticTollForRide } = require("../services/automaticTollForRide");
 const {
   applyRideCompletionFinancials,
   buildPaymentDocument,
@@ -3132,13 +3133,23 @@ router.post(
             }
           }
 	          req.body.ridestatusat = timestamp;
-	          const saveRide = function () {
-	            let newRides = new Rides(req.body);
-              if (isPassengerBroadcast) {
-                return Promise.resolve(newRides);
+	          const saveRide = async function () {
+              const rideInput = { ...req.body };
+              for (const field of ['booking_fee', 'toll_fee', 'toll_assessment', 'latra_levy']) delete rideInput[field];
+              const newRides = new Rides(rideInput);
+              const settings = await Admin.findOne().lean().exec();
+              const booking = settings && settings.booking_fee;
+              if (booking !== null && booking !== undefined && Number.isFinite(Number(booking)) && Number(booking) >= 0) newRides.booking_fee = Number(booking);
+              try {
+                const assessment = await automaticTollForRide(newRides);
+                newRides.toll_assessment = assessment;
+                newRides.toll_fee = assessment.amount;
+              } catch (_error) {
+                newRides.toll_assessment = { status: 'route_unavailable', coverage_complete: false };
+                newRides.toll_fee = null;
               }
-	            prepareDriverPricedRidePayload(newRides, new Date());
-              return Promise.resolve(newRides);
+              if (!isPassengerBroadcast) prepareDriverPricedRidePayload(newRides, new Date());
+              return newRides;
             };
 
             const prepareAndSaveRide = function () {
@@ -3469,6 +3480,10 @@ router.post(
                   rideresult.onride_otp = rides.onride_otp;
 	                  rideresult.driver_name = rides.driver_id.full_name;
 	                  rideresult.final_agreed_price = rides.final_agreed_price;
+                      rideresult.booking_fee = rides.booking_fee == null ? null : rides.booking_fee;
+                      rideresult.toll_fee = rides.toll_fee == null ? null : rides.toll_fee;
+                      rideresult.toll_status = rides.toll_assessment && rides.toll_assessment.status || 'unknown';
+                      rideresult.customer_total = getRideFinalAmount(rides, roundCustomerPayableAmount);
 	                  rideresult.final_agreed_currency = rides.final_agreed_currency || "TZS";
 	                  rideresult.pricing_mode = rides.pricing_mode || "platform";
                   if (typeof rides.driver_id.rating == "undefined") {

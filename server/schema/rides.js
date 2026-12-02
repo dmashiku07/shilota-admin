@@ -176,6 +176,7 @@ var RidesSchema = new Schema({
     },
     booking_fee: { type: Number, default: null },
     toll_fee: { type: Number, default: null },
+    toll_assessment: { type: Object, default: null },
     latra_levy: { type: Number, default: null },
     final_agreed_price: {
         type: Number
