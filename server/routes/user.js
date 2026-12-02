@@ -414,7 +414,25 @@ router.post("/upload", function(req, res, next) {
 
 //website setting
 
-router.route("/setting/:id").post(function(req, res) {
+router.route("/setting/:id").post(async function(req, res) {
+  const chargeFields = ['booking_fee', 'toll_fee'];
+  const changesCharges = chargeFields.some(field => Object.prototype.hasOwnProperty.call(req.body, field));
+  if (changesCharges) {
+    try {
+      const token = extractJwtToken(req);
+      const decoded = jwt.verify(token, config.secret);
+      const actor = decoded && decoded.data ? decoded.data : decoded;
+      if (!actor || actor.role !== 'admin' || !actor._id || !await User.findById(actor._id).lean().exec()) {
+        return res.status(403).json({ success: false, msg: 'Admin authorization required' });
+      }
+    } catch (_) { return res.status(403).json({ success: false, msg: 'Admin authorization required' }); }
+    for (const field of chargeFields) {
+      const value = req.body[field];
+      if (value !== undefined && value !== null && value !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0)) {
+        return res.status(400).json({ success: false, msg: 'Charges must be non-negative amounts' });
+      }
+    }
+  }
   // return res.json({
   //   success: true,
   //   msg: "This option is won't work for demo purpose"
@@ -435,6 +453,12 @@ router.route("/setting/:id").post(function(req, res) {
       user.tax = req.body.tax;
       user.maxDistance = req.body.maxDistance;
       user.distancePerCab = req.body.distancePerCab;
+      for (const field of chargeFields) {
+        if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+          const value = req.body[field];
+          user[field] = value === '' || value === null ? null : Number(value);
+        }
+      }
       user.currencyCode = req.body.currencyCode;
       user.siteName = req.body.siteName;
       user.currencySymbol = req.body.currencySymbol;

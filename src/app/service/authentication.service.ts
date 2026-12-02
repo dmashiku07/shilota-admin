@@ -142,6 +142,8 @@ export class AuthenticationService {
       phone: user.phone,
       distancePerCab: user.distancePerCab,
       tax: user.tax,
+      booking_fee: user.booking_fee,
+      toll_fee: user.toll_fee,
       maxDistance: user.maxDistance,
       currencyCode: user.currencyCode,
       siteName: user.siteName,
