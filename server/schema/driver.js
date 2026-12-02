@@ -59,6 +59,12 @@ var DriverSchema = new Schema({
     type: Number,
     default: 0
   },
+  latra_credit_entries: [{
+    ride_id: { type: String, required: true },
+    fare: { type: Number, required: true },
+    amount: { type: Number, required: true },
+    recorded_at: { type: Date, required: true }
+  }],
   rating: {
     type: Number,
     default: 0

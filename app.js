@@ -209,7 +209,12 @@ mongoose.connect(config.database, {
   useUnifiedTopology: true 
 }).then(
   () => {
-    console.log('Database is connected')
+    console.log('Database is connected');
+    require('./server/services/cashLevyReconciliationWorker').startCashLevyWorker({
+      Payments: require('./server/schema/payments'),
+      Driver: require('./server/schema/driver'),
+      Rides: require('./server/schema/rides')
+    });
   },
   err => {
     console.log('Can not connect to the database' + err)

@@ -272,6 +272,7 @@ test("subscription marketplace flow gates, accepts passenger price, completes, a
       profile_image: "",
       rating: 0,
       approval: "1",
+      walletmoney: 100,
       deletion_status: 0,
       live_status: "1"
     },
@@ -365,6 +366,15 @@ test("subscription marketplace flow gates, accepts passenger price, completes, a
       daily_limit_snapshot: 3,
       is_unlimited_snapshot: false
     };
+
+    state.driver.walletmoney = 0;
+    const noCreditOffer = await rideOfferService.submitRideOffer({
+      rideId: state.ride._id, driverId: state.driver._id,
+      offeredPrice: 8000, offerType: rideOfferService.OFFER_TYPE_ACCEPT_PASSENGER_PRICE, now: state.now
+    });
+    assert.equal(noCreditOffer.code, 'INSUFFICIENT_DRIVER_CREDIT');
+    assert.equal(state.offers.length, 0);
+    state.driver.walletmoney = 100;
 
     const rejectedCounter = await rideOfferService.submitRideOffer({
       rideId: state.ride._id,

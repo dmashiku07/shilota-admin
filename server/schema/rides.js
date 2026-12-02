@@ -131,6 +131,7 @@ var RidesSchema = new Schema({
     vehicle_no: {
         type: String,
     },
+    registration_plate: { type: String },
     pricing_mode: {
         type: String,
         default: 'platform'
@@ -173,6 +174,9 @@ var RidesSchema = new Schema({
     final_ride_amount: {
         type: Number
     },
+    booking_fee: { type: Number, default: null },
+    toll_fee: { type: Number, default: null },
+    latra_levy: { type: Number, default: null },
     final_agreed_price: {
         type: Number
     },

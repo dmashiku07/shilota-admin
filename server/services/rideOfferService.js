@@ -3,6 +3,7 @@ const RideOffer = require("../schema/rideoffers");
 const Rides = require("../schema/rides");
 const Driver = require("../schema/driver");
 const Vehicles = require("../schema/vehicles");
+const { evaluateRideCreditAtDispatch } = require('./driverCreditPolicy');
 const Reviews = require("../schema/reviews");
 const PriceBroadcastSettings = require("../schema/pricebroadcastsettings");
 const {
@@ -298,6 +299,10 @@ async function submitRideOffer(options) {
     };
   }
 
+  const offerDriver = await Driver.findById(driverId).exec();
+  const credit = evaluateRideCreditAtDispatch(ride.payment_type, offerDriver && offerDriver.walletmoney);
+  if (!credit.eligible) return { ok: false, code: credit.code, message: credit.message };
+
   let effectiveOfferType = requestedOfferType || OFFER_TYPE_DRIVER_DIRECT;
   let effectiveOfferedPrice = offeredPrice;
   if (isPassengerBroadcastRide(ride)) {
@@ -504,6 +509,8 @@ async function acceptRideOffer(options) {
   }
 
   const driver = await Driver.findById(offer.driver_id).exec();
+  const credit = evaluateRideCreditAtDispatch(ride.payment_type, driver && driver.walletmoney);
+  if (!credit.eligible) return { ok: false, code: credit.code, message: credit.message };
   const vehicle = driver
     ? await Vehicles.findOne({ user_id: String(driver._id) }).exec()
     : null;
@@ -537,6 +544,7 @@ async function acceptRideOffer(options) {
         final_agreed_currency: normalizeCurrency(offer.currency),
         driver_id: String(offer.driver_id),
         vehicle_no: vehicle ? String(vehicle.vehicle_number || "") : "",
+        registration_plate: vehicle ? String(vehicle.registration_plate || "") : "",
         ridestatus: "accepted",
         ridestatusat: Math.floor(now.getTime() / 1000).toString()
       }

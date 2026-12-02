@@ -41,6 +41,10 @@ var PaymentsSchema = new Schema({
         type:String,
         default:"pending"
     },
+    // Only new cash payments marked pending participate in levy reconciliation.
+    latra_credit_state: { type: String },
+    latra_credit_error: { type: String },
+    latra_credit_next_attempt_at: { type: Date },
     direct_to_driver:{
         type:Number,
         default:0

@@ -71,7 +71,7 @@ function createAccessToken() {
       subject: config.cets.subject,
       audience: config.cets.audience,
       expiresIn: "5m",
-      keyid: config.cets.keyId || undefined
+      keyid: getJwks().keys[0].kid
     }
   );
 }
@@ -203,7 +203,7 @@ function buildVehiclePayload(vehicle, overrides) {
   }
 
   const payload = {
-    vehicleRegistrationNumber: String(overrides.vehicleRegistrationNumber || vehicle.vehicle_number || "").trim(),
+    vehicleRegistrationNumber: String(overrides.vehicleRegistrationNumber || vehicle.registration_plate || vehicle.vehicle_number || "").trim(),
     vehicleModel: String(overrides.vehicleModel || vehicle.vehicle_name || "").trim(),
     vehicleChasisNumber: String(overrides.vehicleChasisNumber || vehicle.vehicle_chasis_number || "").trim(),
     vehicleTypeEnum: vehicleTypeEnum,
@@ -247,7 +247,7 @@ function buildTripPayload(context, overrides) {
     rating: parseInt(typeof overrides.rating !== "undefined" ? overrides.rating : (review && typeof review.rating !== "undefined" && review.rating !== null ? review.rating : config.cets.defaultRating), 10),
     driverEarning: driverEarning,
     driverLicenseNumber: String(overrides.driverLicenseNumber || driver.driver_license_number || "").trim(),
-    vehicleRegistrationNumber: String(overrides.vehicleRegistrationNumber || ride.vehicle_no || (vehicle && vehicle.vehicle_number) || "").trim(),
+    vehicleRegistrationNumber: String(overrides.vehicleRegistrationNumber || ride.registration_plate || ride.vehicle_no || (vehicle && (vehicle.registration_plate || vehicle.vehicle_number)) || "").trim(),
     passengerName: String(overrides.passengerName || user.full_name || "").trim(),
     passengerPhone: String(overrides.passengerPhone || `${user.country_code || ""}${user.phone_number || ""}`).trim(),
     pickupPoint: String(overrides.pickupPoint || ride.pickup_location || "").trim(),
@@ -323,8 +323,8 @@ async function postToCets(pathname, payload) {
 
     enrichedError.statusCode = response && response.status ? response.status : 502;
     enrichedError.upstreamUrl = upstreamUrl;
-    enrichedError.upstreamStatus = response && response.status ? response.status : null;
-    enrichedError.upstreamBody = response ? response.data : null;
+    enrichedError.upstreamStatus = response && response.status ? response.status : (error.upstreamStatus || null);
+    enrichedError.upstreamBody = response ? response.data : (error.upstreamBody || null);
     enrichedError.requestPayload = payload;
     throw enrichedError;
   }
@@ -371,6 +371,9 @@ async function submitDailyReport(reportDate, totals, overrides) {
 }
 
 module.exports = {
+  buildDriverPayload: buildDriverPayload,
+  buildVehiclePayload: buildVehiclePayload,
+  buildTripPayload: buildTripPayload,
   buildDiscoveryDocument: buildDiscoveryDocument,
   getJwks: getJwks,
   createAccessToken: createAccessToken,

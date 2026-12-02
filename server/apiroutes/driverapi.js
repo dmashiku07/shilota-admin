@@ -11,6 +11,9 @@ const socketRegistry = require("../socketRegistry");
 const { buildIceServers } = require("../services/turnService");
 const timezone = require("../utils/timezone");
 const { UAT_RADIUS_OPTIONS_KM, driverMatchesActiveRadius, normalizeActiveRadiusKm } = require("../services/driverDispatchRadiusService");
+const { markNewCashPayment } = require('../services/cashLevyReconciliationWorker');
+const { combineDriverHistory } = require('../services/driverWalletHistory');
+const { evaluateRideCreditAtDispatch } = require('../services/driverCreditPolicy');
 
 /* schemas */
 let Driver = require("../schema/driver");
@@ -203,6 +206,7 @@ function buildVehicleDetailsUpdate(body) {
     amenities: parseVehicleAmenities(firstDefined(body.amenities, body.amenitites)),
     amenitites: parseVehicleAmenities(firstDefined(body.amenitites, body.amenities)),
     vehicle_number: firstDefined(body.vehicle_number, body.vehicle_registration_number),
+    registration_plate: body.registration_plate,
     vehicle_chasis_number: body.vehicle_chasis_number,
     vehicle_registration_date: body.vehicle_registration_date,
     licence_no: firstDefined(body.licence_no, body.license_no, body.driver_license_number),
@@ -367,7 +371,8 @@ function clearOtherActiveRidesForRider(userId, completedRideId) {
 
 function completeRideForPayment(onrideId, driverId, callback) {
   Rides.findOne({
-    _id: onrideId
+    _id: onrideId,
+    driver_id: String(driverId)
   }, function (err, ride) {
     if (err || !ride) {
       return callback(err || new Error("Ride not found"));
@@ -1431,6 +1436,10 @@ router.get('/getvehicledetails/:userid', function (req, res) {
 router.post('/postvehicledetails', function (req, res) {
   passport.authenticate('jwt', { session: false }, function (_err, user) {
   if (!user || String(user._id) !== String(req.body.user_id || '')) return res.status(401).json({ status: 'false', message: 'Unauthorized access' });
+  if (typeof req.body.registration_plate !== 'undefined' &&
+      (typeof req.body.registration_plate !== 'string' || !req.body.registration_plate.trim() || req.body.registration_plate.trim().length > 30)) {
+    return res.status(400).json({ status: 'false', message: 'Enter a valid vehicle registration plate' });
+  }
   if (typeof req.body.vehicle_registration_date !== 'undefined') {
     const date = String(req.body.vehicle_registration_date).trim();
     const parsed = new Date(date + 'T00:00:00Z');
@@ -2763,40 +2772,16 @@ router.get('/wallethistory/:userid', function (req, res) {
       });
     }
 
-    Wallet.count({
-      user_id: req.params.userid,
-      wallet_for: DRIVER_WALLET_TYPE
-    }, function (countErr, count) {
-      if (countErr) {
-        return senderr(res);
-      }
-
-      if (count > 0) {
-        Wallet.find({
-          user_id: req.params.userid,
-          wallet_for: DRIVER_WALLET_TYPE
-        })
-          .sort([["_id", -1]])
-          .exec(function (walletErr, wallets) {
-            if (!walletErr) {
-              return res.json({
-                status: "true",
-                payment_list: wallets
-              });
-            }
-
-            return res.json({
-              status: "false",
-              message: "No Wallet used"
-            });
-          });
-      } else {
-        return res.json({
-          status: "false",
-          message: "No Wallet used"
+    Wallet.find({ user_id: req.params.userid, wallet_for: DRIVER_WALLET_TYPE })
+      .exec(function (walletErr, wallets) {
+        if (walletErr) return senderr(res);
+        Driver.findById(driver._id).select('latra_credit_entries').lean().exec(function (driverErr, currentDriver) {
+          if (driverErr || !currentDriver) return senderr(res);
+          const history = combineDriverHistory(wallets, currentDriver.latra_credit_entries);
+          if (!history.length) return res.json({ status: "false", message: "No Wallet used" });
+          return res.json({ status: "true", payment_list: history });
         });
-      }
-    });
+      });
   })(req, res);
 });
 
@@ -3736,6 +3721,9 @@ router.post('/goride', function (req, res) {
                       });
                     }
 
+                const credit = evaluateRideCreditAtDispatch(rides.payment_type, driver.walletmoney);
+                if (!credit.eligible) return res.json({ status: "false", message: credit.message, error_code: credit.code });
+
 	                if (rides.ridestatus == "requested" || rides.ridestatus == "scheduled" || rides.ridestatus == "ridenotaccepted" || rides.ridestatus == "scheduleridenotaccepted") {
                   validateDriverCanAcceptRide(driver._id, rides, function (canAccept) {
                     if (!canAccept) {
@@ -3755,6 +3743,7 @@ router.post('/goride', function (req, res) {
                         senderr(res);
                       } else {
                         rides.vehicle_no = vehicles.vehicle_number;
+                        rides.registration_plate = vehicles.registration_plate || "";
                         rides.save(function (err) {
                           if (err) {
                             senderr(res);
@@ -4236,6 +4225,9 @@ router.post('/completeridedetails', function (req, res) {
                   rideresult.commissionamount = rides.commissionamount;
                   rideresult.ride_tax = rides.tax;
                   rideresult.ride_total = getRideFinalAmount(rides, roundCustomerPayableAmount);
+                  rideresult.booking_fee = rides.booking_fee == null ? null : rides.booking_fee;
+                  rideresult.toll_fee = rides.toll_fee == null ? null : rides.toll_fee;
+                  rideresult.latra_levy = rides.latra_levy == null ? null : rides.latra_levy;
                   rideresult.payment_type = rides.payment_type;
                   rideresult.payment_status = rides.payment_status || "unpaid";
                   rideresult.payment_direct_to_driver = String(rides.payment_direct_to_driver || 0);
@@ -4244,6 +4236,7 @@ router.post('/completeridedetails', function (req, res) {
                   rideresult.pickup_time = parseInt(rides.ridestatusat);
                   rideresult.walletmoney = 0;
                   rideresult.vehicle_no = rides.vehicle_no;
+                  rideresult.license_plate = rides.registration_plate || "";
                   rideresult.distance = rides.ridedistance;
                   rideresult.isreview = "false";
                   rideresult.ispayment = "false";
@@ -4532,6 +4525,8 @@ router.post('/paybycash', function (req, res) {
       let translatedstring = "";
       if (!req.body.user_id || !req.body.amount || !req.body.onride_id || !req.body.iswallet || !req.body.rideuserid) {
         senderr(res);
+      } else if (String(driver._id) !== String(req.body.user_id)) {
+        return res.json({ status: "false", message: "Unauthorized access" });
       } else {
         completeRideForPayment(req.body.onride_id, req.body.user_id, function (completeErr) {
           if (completeErr) {
@@ -4558,6 +4553,9 @@ router.post('/paybycash', function (req, res) {
                 if (rideErr || !ride) {
                   return senderr(res);
                 }
+                if (String(ride.user_id) !== String(req.body.rideuserid)) {
+                  return res.json({ status: "false", message: "Ride passenger does not match" });
+                }
 
                 let paidAt = new Date();
                 let payObject = buildPaymentDocument({
@@ -4569,6 +4567,7 @@ router.post('/paybycash', function (req, res) {
                   paidAt: paidAt,
                   roundCustomerPayableAmount: roundCustomerPayableAmount
                 });
+                markNewCashPayment(payObject);
                 let newPayment = new Payments(payObject);
             newPayment.save(function (err) {
               if (!err) {
@@ -5746,15 +5745,20 @@ router.post("/preacceptschedule", function (req, res) {
         return res.json(buildEligibilityErrorPayload(eligibility));
       }
 
-    Rides.findOneAndUpdate(
-      {
+    const scheduledRideQuery = {
         _id: req.body.onride_id,
         driver_id: req.body.user_id,
         type: "schedule",
         ridestatus: {
           $in: ["scheduled", "scheduleridenotaccepted"]
         }
-      },
+    };
+    Rides.findOne(scheduledRideQuery).exec(function (lookupErr, scheduledRide) {
+      if (lookupErr || !scheduledRide) return res.json({ status: "false", message: "Unable to pre-accept this scheduled ride" });
+      const credit = evaluateRideCreditAtDispatch(scheduledRide.payment_type, driver.walletmoney);
+      if (!credit.eligible) return res.json({ status: "false", message: credit.message, error_code: credit.code });
+      Rides.findOneAndUpdate(
+      scheduledRideQuery,
       {
         $set: {
           ridestatus: "accepted",
@@ -5774,6 +5778,7 @@ router.post("/preacceptschedule", function (req, res) {
       return res.json({
         status: "true",
         message: "Scheduled ride pre-accepted"
+      });
       });
     });
     }).catch(function () {

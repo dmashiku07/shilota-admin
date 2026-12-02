@@ -15,6 +15,7 @@ const timezone = require("../utils/timezone");
 const socketRegistry = require("../socketRegistry");
 const { buildIceServers } = require("../services/turnService");
 const { driverMatchesActiveRadius } = require("../services/driverDispatchRadiusService");
+const { markNewCashPayment } = require('../services/cashLevyReconciliationWorker');
 /* image downloader */
 const download = require("image-downloader");
 /* cron */
@@ -3488,6 +3489,7 @@ router.post(
                       if (!err) {
                   rideresult.driver_vehicle = vehicles.vehicle_name;
                       rideresult.driver_vehicleno = vehicles.vehicle_number;
+                      rideresult.driver_registration_plate = vehicles.registration_plate || "";
                         rideresult.ride_stops = rides.ride_stops || [];
                         rideresult.pooling_opt_in = rides.pooling_opt_in;
                         rideresult.seats_requested = rides.seats_requested;
@@ -4844,6 +4846,7 @@ router.post(
                             let vehicleinfo = {};
                             vehicleinfo.driver_vehicle = vehicles.vehicle_name;
                             vehicleinfo.driver_vehicleno = vehicles.vehicle_number;
+                            vehicleinfo.driver_registration_plate = vehicles.registration_plate || "";
                             Reviews.count(
                               {
                                 driver_id: rides.driver_id._id
@@ -5167,6 +5170,9 @@ router.post(
                     rideresult.commissionamount = rides.commissionamount;
                     rideresult.ride_tax = rides.tax;
                     rideresult.ride_total = getRideFinalAmount(rides, roundCustomerPayableAmount);
+                    rideresult.booking_fee = rides.booking_fee == null ? null : rides.booking_fee;
+                    rideresult.toll_fee = rides.toll_fee == null ? null : rides.toll_fee;
+                    rideresult.latra_levy = rides.latra_levy == null ? null : rides.latra_levy;
                     rideresult.payment_type = rides.payment_type;
                     rideresult.payment_status = rides.payment_status || "unpaid";
                     rideresult.payment_direct_to_driver = String(rides.payment_direct_to_driver || 0);
@@ -5175,6 +5181,7 @@ router.post(
                     rideresult.pickup_time = parseInt(rides.ridestatusat);
                     rideresult.walletmoney = 0;
                     rideresult.vehicle_no = rides.vehicle_no;
+                    rideresult.license_plate = rides.registration_plate || "";
                     rideresult.distance = rides.ridedistance;
                     rideresult.isreview = "false";
                     rideresult.ispayment = "false";
@@ -5659,6 +5666,8 @@ router.post(
           !req.body.driver_id
         ) {
           senderr(res);
+        } else if (String(user._id) !== String(req.body.user_id)) {
+          return res.json({ status: "false", message: "Unauthorized access" });
         } else {
           let paidby = "cash";
           if (req.body.amount == 0) {
@@ -5682,6 +5691,9 @@ router.post(
                   if (rideErr || !ride) {
                     return senderr(res);
                   }
+                  if (String(ride.driver_id) !== String(req.body.driver_id)) {
+                    return res.json({ status: "false", message: "Ride driver does not match" });
+                  }
 
                   let paidAt = new Date();
                   let payObject = buildPaymentDocument({
@@ -5693,6 +5705,7 @@ router.post(
                     paidAt: paidAt,
                     roundCustomerPayableAmount: roundCustomerPayableAmount
                   });
+                  markNewCashPayment(payObject);
                   let newPayment = new Payments(payObject);
                   newPayment.save(function (err) {
                     if (!err) {

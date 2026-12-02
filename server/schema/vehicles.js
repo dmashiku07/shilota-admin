@@ -24,6 +24,7 @@ var VehicleSchema = new Schema({
   vehicle_number: {
     type: String,
   },
+  registration_plate: { type: String },
   vehicle_chasis_number: {
     type: String,
   },
