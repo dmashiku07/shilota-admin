@@ -7952,6 +7952,8 @@ schedulenearBy = function (driverIds, rides) {
           drop_lat: rides.drop_lat,
           drop_lng: rides.drop_lng,
           approx_price: rides.baseprice,
+          toll_fee: rides.toll_fee == null ? '' : String(rides.toll_fee),
+          toll_status: rides.toll_assessment && rides.toll_assessment.status || 'unknown',
           passenger_offered_price: rides.passenger_offered_price || null,
           message: translationServer.langTranslate("NewRideavailable", lang),
           type: "nearby"
@@ -7984,6 +7986,8 @@ schedulenearBy = function (driverIds, rides) {
           drop_lat: rides.drop_lat,
           drop_lng: rides.drop_lng,
           approx_price: rides.baseprice,
+          toll_fee: rides.toll_fee == null ? '' : String(rides.toll_fee),
+          toll_status: rides.toll_assessment && rides.toll_assessment.status || 'unknown',
           passenger_offered_price: rides.passenger_offered_price || null,
           message: translationServer.langTranslate("NewRideavailable", lang),
           type: "nearby"
