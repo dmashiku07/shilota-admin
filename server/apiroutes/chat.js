@@ -31,6 +31,8 @@ let port = config.socketPort;
 let User = require("../schema/user");
 let Driver = require("../schema/driver");
 let Rides = require("../schema/rides");
+const { createLiveTollRouteMonitor } = require("../services/liveTollRouteMonitor");
+const liveTollMonitor = createLiveTollRouteMonitor({ rides: Rides });
 let Admin = require("../models/admin");
 let Categories = require("../schema/categories");
 let Commissions = require("../schema/commissions");
@@ -167,6 +169,11 @@ io.sockets.on('connection', function (socket) {
       }).exec(function (driverError) {
         if (driverError) {
           return sendSocketError(socket, "LOCATION_SAVE_FAILED", "Unable to save the ride location.");
+        }
+        if (process.env.TOLL_LIVE_ROUTE_ENABLED === "true") {
+          liveTollMonitor(ride, { lat, lng }).catch(function () {
+            // Location delivery is independent of optional route assessment.
+          });
         }
         io.to(rideLocationRoom(ride._id)).emit("ride-driver-location", {
           ride_id: String(ride._id),
