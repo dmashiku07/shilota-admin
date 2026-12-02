@@ -3026,6 +3026,20 @@ router.get("/riderblockstatus/:user_id", function (req, res) {
 });
 
 /* request a ride */
+router.post("/tolls/quote", function (req, res) {
+  passport.authenticate("jwt", { session: false }, async function (_err, user) {
+    if (!user || String(user._id) !== String(req.body.user_id || "")) return res.status(401).json({ status: "false", message: "Unauthorized access" });
+    if (!req.body.category_id) return res.status(400).json({ status: "false", message: "Vehicle category required" });
+    try {
+      const settings = await Admin.findOne().lean().exec();
+      const amount = settings && settings.booking_fee;
+      const booking = amount !== null && amount !== undefined && Number.isFinite(Number(amount)) && Number(amount) >= 0 ? Number(amount) : null;
+      const assessment = await automaticTollForRide({ ...req.body, ride_stops: normalizeRideStops(req.body.ride_stops) });
+      return res.json({ status: "true", booking_fee: booking, toll_fee: assessment.amount, toll_status: assessment.status, tolls: assessment.matches, coverage_complete: false });
+    } catch (_) { return res.json({ status: "false", message: "Toll estimate unavailable" }); }
+  })(req, res);
+});
+
 router.post("/routepath", function (req, res) {
   passport.authenticate("jwt", { session: false }, async function (_err, user) {
     if (!user || String(user._id) !== String(req.body.user_id || "")) {
@@ -7830,6 +7844,8 @@ nearBy = function (driverIds, rideId) {
               ride_stops: JSON.stringify(rides.ride_stops || []),
 	              onride_otp: rides.onride_otp,
 	              approx_price: rides.baseprice,
+                  toll_fee: rides.toll_fee == null ? '' : String(rides.toll_fee),
+                  toll_status: rides.toll_assessment && rides.toll_assessment.status || 'unknown',
 	              pricing_mode: rides.pricing_mode || "platform",
                 request_type: rides.request_type || "STANDARD",
 	              offer_expires_at: rides.offer_expires_at || null,
@@ -7872,6 +7888,8 @@ nearBy = function (driverIds, rideId) {
               ride_stops: JSON.stringify(rides.ride_stops || []),
 	              onride_otp: rides.onride_otp,
 	              approx_price: rides.baseprice,
+                  toll_fee: rides.toll_fee == null ? '' : String(rides.toll_fee),
+                  toll_status: rides.toll_assessment && rides.toll_assessment.status || 'unknown',
 	              pricing_mode: rides.pricing_mode || "platform",
                 request_type: rides.request_type || "STANDARD",
 	              offer_expires_at: rides.offer_expires_at || null,
