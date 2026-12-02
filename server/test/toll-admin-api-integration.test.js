@@ -43,6 +43,11 @@ test('admin toll management requires authorization and never activates unverifie
     const changed = await (await send('PUT', `/locations/${created.location._id}`, { latitude: -6.86 }, `JWT ${token}`)).json();
     assert.equal(changed.location.status, 'draft');
     assert.equal(changed.location.verified_at, null);
+    const reactivated = await (await send('PUT', `/locations/${created.location._id}`, { latitude: -6.861, status: 'active', location_source: 'Verified source', verified_at: '2026-12-01' }, `JWT ${token}`)).json();
+    assert.equal(reactivated.location.status, 'active');
+    assert.equal(reactivated.location.latitude, -6.861);
+    const altered = await (await send('PUT', `/locations/${created.location._id}`, { latitude: -6.862 }, `JWT ${token}`)).json();
+    assert.equal(altered.location.status, 'draft');
     assert.equal(await TollLocation.countDocuments({ status: 'active' }).exec(), 0);
   } finally { await new Promise(resolve => listener.close(resolve)); await mongoose.connection.dropDatabase(); await mongoose.disconnect(); }
 });
