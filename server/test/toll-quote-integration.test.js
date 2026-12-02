@@ -4,7 +4,9 @@ const User = require('../schema/user'); const Category = require('../schema/cate
 const uri = process.env.SHILOTA_TEST_MONGO_URI || '';
 test('toll quote is authenticated and unknown locations are not priced as zero', { skip: !uri }, async () => {
  if (!/^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\/shilota_latra_isolated_test$/.test(uri)) throw new Error('Local test database required');
- await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true }); const app = express(); app.use(express.json()); app.use('/api', require('../apiroutes/api'));
+ await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true });
+ const routing = require('../services/routeGeometryService'); routing.getRoadRoute = async () => '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
+ const app = express(); app.use(express.json()); app.use('/api', require('../apiroutes/api'));
  const listener = await new Promise(resolve => { const server = app.listen(0, '127.0.0.1', () => resolve(server)); });
  try {
   await mongoose.connection.dropDatabase(); const user = new mongoose.Types.ObjectId(), category = new mongoose.Types.ObjectId(), type = new mongoose.Types.ObjectId();
@@ -15,5 +17,9 @@ test('toll quote is authenticated and unknown locations are not priced as zero',
   assert.equal((await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body })).status, 401);
   const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `JWT ${jwt.sign({ _id: String(user) }, config.secret)}` }, body });
   const quote = await response.json(); assert.equal(quote.status, 'true'); assert.equal(quote.booking_fee, 500); assert.equal(quote.toll_fee, null); assert.equal(quote.toll_status, 'no_configured_tolls');
+  const Toll = require('../schema/tolllocation');
+  await Toll.collection.insertOne({ name: 'Test toll', status: 'active', latitude: 38.5, longitude: -120.2, radius_m: 50, rates: [{ vehicle_type: 'car', amount: 300 }] });
+  const priced = await (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `JWT ${jwt.sign({ _id: String(user) }, config.secret)}` }, body })).json();
+  assert.equal(priced.toll_fee, 300); assert.equal(priced.booking_fee, 500); assert.equal(priced.tolls[0].name, 'Test toll');
  } finally { await new Promise(resolve => listener.close(resolve)); await mongoose.connection.dropDatabase(); await mongoose.disconnect(); }
 });
