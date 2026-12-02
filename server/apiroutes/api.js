@@ -3136,7 +3136,7 @@ router.post(
 	          req.body.ridestatusat = timestamp;
 	          const saveRide = async function () {
               const rideInput = { ...req.body };
-              for (const field of ['booking_fee', 'toll_fee', 'toll_assessment', 'latra_levy']) delete rideInput[field];
+              for (const field of ['booking_fee', 'toll_fee', 'toll_assessment', 'toll_stop_progress', 'latra_levy']) delete rideInput[field];
               const newRides = new Rides(rideInput);
               const settings = await Admin.findOne().lean().exec();
               const booking = settings && settings.booking_fee;

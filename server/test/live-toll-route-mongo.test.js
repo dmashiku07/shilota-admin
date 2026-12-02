@@ -16,5 +16,15 @@ test('updates only an active ride when its old assessment is unchanged', { skip:
   await monitor(ride, { lat: -6.8, lng: 39.2 });
   const updated = await Ride.findById(id).lean().exec();
   assert.equal(updated.toll_fee, 500); assert.equal(updated.toll_assessment.matches.length, 2);
+  const multiId = new mongoose.Types.ObjectId();
+  await Ride.collection.insertOne({ _id: multiId, ridestatus: 'onride', category_id: 'category', drop_lat: '-6.9', drop_lng: '39.3', ride_stops: [{ sequence: 1, lat: '-6.8', lng: '39.2' }, { sequence: 2, lat: '-6.81', lng: '39.21' }], toll_fee: 300, toll_assessment: old });
+  let now = 100000; const requests = [];
+  const multi = createLiveTollRouteMonitor({ rides: Ride, clock: () => now, intervalMs: 0, calculate: async route => { requests.push(route); return { status: 'calculated', amount: 300, matches: old.matches }; } });
+  await multi(await Ride.findById(multiId).exec(), { lat: -6.8, lng: 39.2 });
+  now += 5000;
+  await multi(await Ride.findById(multiId).exec(), { lat: -6.8, lng: 39.2 });
+  const tracked = await Ride.findById(multiId).lean().exec();
+  assert.equal(tracked.toll_stop_progress.index, 1);
+  assert.equal(requests[0].ride_stops.length, 2); assert.equal(requests[1].ride_stops.length, 1);
  } finally { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); }
 });

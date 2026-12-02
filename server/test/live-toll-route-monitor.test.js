@@ -11,10 +11,9 @@ test('recalculates an active ride without Driver input', async () => {
  const { monitor, getUpdate } = fixture(); await monitor({ _id: 'ride', ridestatus: 'onride', category_id: 'car', drop_lat: -6.9, drop_lng: 39.2, toll_assessment: old }, { lat: -6.8, lng: 39.3 });
  assert.equal(getUpdate().value.$set.toll_fee, 500); assert.equal(getUpdate().filter.ridestatus, 'onride');
 });
-test('does not silently replace a multistop route with an incomplete route', async () => {
+test('uses all unvisited stops in the remaining route', async () => {
  const { monitor, getUpdate } = fixture(); await monitor({ _id: 'ride', ridestatus: 'onride', ride_stops: [{ lat: -6.8, lng: 39.2 }], toll_assessment: old }, { lat: -6.8, lng: 39.3 });
- assert.equal(getUpdate().value.$set.toll_fee, null);
- assert.equal(getUpdate().value.$set.toll_assessment.status, 'stops_unverified');
+ assert.equal(getUpdate().value.$set.toll_fee, 500);
 });
 
 test('marks toll unavailable if routing fails instead of keeping a stale total', async () => {
