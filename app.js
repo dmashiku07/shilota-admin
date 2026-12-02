@@ -37,6 +37,7 @@ var api = require('./server/apiroutes/api');
 var driverapi = require('./server/apiroutes/driverapi');
 var chat = require('./server/apiroutes/chat');
 var cetsSyncService = require('./server/services/cetsSyncService');
+var tollRoutes = require('./server/routes/tollRoutes');
 var logger = require('morgan');
 
 
@@ -120,6 +121,7 @@ app.use('/gallery', express.static(mediaRoot));
 app.use('/imagegallery', express.static(uploadsRoot));
 app.use('/api', api);
 app.use('/api/admin', admin);
+app.use('/api/admin/tolls', tollRoutes);
 app.use('/api/page', pageRoutes);
 app.use('/api/home', homeRoutes);
 app.use('/api/banner', bannerRoutes);

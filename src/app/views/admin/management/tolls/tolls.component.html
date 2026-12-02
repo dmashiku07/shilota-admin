@@ -1,0 +1,24 @@
+<section class="container-fluid py-3">
+  <div class="d-flex justify-content-between align-items-center"><div><h2>Toll locations</h2><p>Manage verified toll points and vehicle rates.</p></div><button class="btn btn-primary" (click)="add()">+ Add toll location</button></div>
+  <p *ngIf="message" role="status">{{ message }}</p>
+  <div class="row"><div class="col-lg-7">
+    <div style="position:relative;width:512px;max-width:100%;aspect-ratio:1;overflow:hidden;background:#e8edf0" (click)="setMapPoint($event)" aria-label="Toll location map">
+      <img *ngFor="let tile of tiles" [src]="tile.url" [style.left.%]="tile.left / 512 * 100" [style.top.%]="tile.top / 512 * 100" style="position:absolute;width:50%;height:50%" alt="">
+      <ng-container *ngFor="let location of locations"><button *ngIf="point(location).left >= 0 && point(location).left <= 512 && point(location).top >= 0 && point(location).top <= 512" type="button" [style.left.%]="point(location).left / 512 * 100" [style.top.%]="point(location).top / 512 * 100" style="position:absolute;transform:translate(-50%,-100%);border:0;background:#ec4e12;color:white;border-radius:50%;width:28px;height:28px" [title]="markerSummary(location)" (click)="select(location, $event)">●</button></ng-container>
+      <div style="position:absolute;top:8px;left:8px" (click)="$event.stopPropagation()"><button class="btn btn-light" (click)="changeZoom(1)">+</button><button class="btn btn-light" (click)="changeZoom(-1)">−</button></div>
+      <small style="position:absolute;bottom:0;right:0;background:white">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></small>
+    </div><p>Choose a location or click the map to place the selected toll point. Nearby-route matches require confirmation.</p>
+    <div class="list-group"><button type="button" *ngFor="let location of locations" class="list-group-item list-group-item-action" (click)="select(location); centerOnSelected()">{{ markerSummary(location) }}</button></div>
+  </div><div class="col-lg-5"><div *ngIf="selected" class="card p-3"><h3>Toll details</h3>
+    <label>Name<input class="form-control" [(ngModel)]="selected.name"></label>
+    <label>Latitude<input type="number" class="form-control" [(ngModel)]="selected.latitude"></label>
+    <label>Longitude<input type="number" class="form-control" [(ngModel)]="selected.longitude"></label>
+    <button class="btn btn-light" (click)="centerOnSelected()">Center map on coordinates</button>
+    <label>Match radius (metres)<input type="number" min="10" max="1000" class="form-control" [(ngModel)]="selected.radius_m"></label>
+    <label>Location source<input class="form-control" [(ngModel)]="selected.location_source"></label>
+    <label>Verification date<input type="date" class="form-control" [(ngModel)]="selected.verified_at"></label>
+    <label>Status<select class="form-control" [(ngModel)]="selected.status"><option value="draft">Draft</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+    <h4>Vehicle rates</h4><div *ngFor="let rate of selected.rates; let i=index" class="mb-2"><input class="form-control" placeholder="Vehicle type" [(ngModel)]="rate.vehicle_type"><input type="number" min="0" class="form-control" placeholder="Amount (TZS)" [(ngModel)]="rate.amount"><input class="form-control" placeholder="Rate source" [(ngModel)]="rate.source"><label>Effective from<input type="date" class="form-control" [(ngModel)]="rate.effective_from"></label><label>Effective until<input type="date" class="form-control" [(ngModel)]="rate.effective_until"></label><button class="btn btn-light" (click)="selected.rates.splice(i, 1)">Remove rate</button></div>
+    <button class="btn btn-light" (click)="addRate()">Add vehicle rate</button><button class="btn btn-primary mt-2" (click)="save()">Save location</button>
+  </div><p *ngIf="!selected">Select a marker to view and update its information.</p></div></div>
+</section>

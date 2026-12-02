@@ -32,6 +32,7 @@ import { ServerPaginationComponent } from './server-pagination/server-pagination
 import { OperationsReportingService } from '../../../service/operations-reporting.service';
 import { LatraComponent } from './latra/latra.component';
 import { DisbursementsComponent } from './disbursements/disbursements.component';
+import { TollsComponent } from './tolls/tolls.component';
 
 
 @NgModule({
@@ -42,7 +43,7 @@ import { DisbursementsComponent } from './disbursements/disbursements.component'
     FilterOrderShimModule,
     PaginationShimModule
   ],
-  declarations: [UserComponent, ViewComponent, DriverComponent, DetailsComponent, VehicleComponent,  RidesComponent, RidesDetailsComponent, VechicledetailComponent, PaymentComponent, PaymentdetailsComponent, RideHistoryComponent,  DriverPayComponent,  SettlementHistoryComponent, PaymentRidehistoryComponent,DeletedUserComponent,DeletedDriverComponent, ServerPaginationComponent, LatraComponent, DisbursementsComponent],
+  declarations: [UserComponent, ViewComponent, DriverComponent, DetailsComponent, VehicleComponent,  RidesComponent, RidesDetailsComponent, VechicledetailComponent, PaymentComponent, PaymentdetailsComponent, RideHistoryComponent,  DriverPayComponent,  SettlementHistoryComponent, PaymentRidehistoryComponent,DeletedUserComponent,DeletedDriverComponent, ServerPaginationComponent, LatraComponent, DisbursementsComponent, TollsComponent],
   providers: [UserService,DriverService,VehicleService,RidesService,PaymentService,SettlementService, OperationsReportingService],
 })
 export class ManagementModule { }

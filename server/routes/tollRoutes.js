@@ -1,0 +1,56 @@
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const config = require('../config');
+const Admin = require('../models/admin');
+const TollLocation = require('../schema/tolllocation');
+const { findTollsOnRoute } = require('../services/tollRouteMatching');
+const router = express.Router();
+
+async function requireAdmin(req, res, next) {
+  try {
+    const token = String(req.headers.authorization || '').replace(/^JWT\s+/i, '');
+    const decoded = jwt.verify(token, config.secret);
+    const actor = decoded && (decoded.data || decoded);
+    if (!actor || actor.role !== 'admin' || !actor._id || !await Admin.findById(actor._id).lean().exec()) return res.status(403).json({ success: false, message: 'Admin authorization required' });
+    return next();
+  } catch (_) { return res.status(403).json({ success: false, message: 'Admin authorization required' }); }
+}
+
+router.get('/locations', requireAdmin, async (_req, res) => {
+  try { return res.json({ success: true, locations: await TollLocation.find().sort({ name: 1 }).lean().exec() }); }
+  catch (_) { return res.status(500).json({ success: false, message: 'Unable to load toll locations' }); }
+});
+
+router.post('/locations', requireAdmin, async (req, res) => {
+  try {
+    const input = req.body || {};
+    const doc = new TollLocation({ name: input.name, latitude: input.latitude, longitude: input.longitude, radius_m: input.radius_m, status: input.status, location_source: input.location_source, verified_at: input.verified_at, rates: input.rates });
+    if (doc.status === 'active' && (!doc.verified_at || !doc.location_source)) return res.status(400).json({ success: false, message: 'Active tolls need a verification date and location source' });
+    await doc.save();
+    return res.status(201).json({ success: true, location: doc });
+  } catch (_) { return res.status(400).json({ success: false, message: 'Invalid toll location or rates' }); }
+});
+
+router.put('/locations/:id', requireAdmin, async (req, res) => {
+  try {
+    const doc = await TollLocation.findById(req.params.id).exec();
+    if (!doc) return res.status(404).json({ success: false, message: 'Toll location not found' });
+    const changedPosition = ['latitude', 'longitude'].some(field => Object.prototype.hasOwnProperty.call(req.body || {}, field) && Number(req.body[field]) !== Number(doc[field]));
+    for (const field of ['name', 'latitude', 'longitude', 'radius_m', 'status', 'location_source', 'verified_at', 'rates']) {
+      if (Object.prototype.hasOwnProperty.call(req.body || {}, field)) doc[field] = req.body[field];
+    }
+    if (changedPosition) { doc.status = 'draft'; doc.verified_at = null; }
+    if (doc.status === 'active' && (!doc.verified_at || !doc.location_source)) return res.status(400).json({ success: false, message: 'Active tolls need a verification date and location source' });
+    await doc.save();
+    return res.json({ success: true, location: doc });
+  } catch (_) { return res.status(400).json({ success: false, message: 'Invalid toll location or rates' }); }
+});
+
+router.post('/preview', requireAdmin, async (req, res) => {
+  try {
+    const matches = findTollsOnRoute(req.body.coordinates, await TollLocation.find({ status: 'active' }).lean().exec(), req.body.vehicle_type);
+    return res.json({ success: true, matches, coverage_complete: false });
+  } catch (_) { return res.status(400).json({ success: false, message: 'A valid route geometry is required' }); }
+});
+
+module.exports = router;

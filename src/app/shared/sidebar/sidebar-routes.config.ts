@@ -71,6 +71,10 @@ export const ROUTES: RouteInfo[] = [
     },
 
     {
+        path: '', title: 'Operations', icon: 'fa fa-map-marker', class: 'has-sub', badge: '', badgeClass: '', isExternalLink: false,
+        submenu: [{ path: '/admin/management/tolls', title: 'Tolls', icon: '', class: '', badge: '', badgeClass: '', isExternalLink: false, submenu: [] }]
+    },
+    {
         path: '', title: 'Payments & Finance', icon: 'fa fa-money', class: 'has-sub',
         badge: '', badgeClass: 'badge badge-pill badge-danger float-right mr-1 mt-1', isExternalLink: false, submenu: [
             {

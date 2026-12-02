@@ -38,4 +38,11 @@ export class OperationsReportingService {
   getDisbursements(params: any) {
     return this.http.get(this.apiUrl + '/disbursements', this.options(params));
   }
+
+  getTollLocations() { return this.http.get(this.apiUrl + '/tolls/locations', this.options()); }
+  saveTollLocation(location: any) {
+    const id = location._id;
+    return id ? this.http.put(this.apiUrl + '/tolls/locations/' + id, location, this.options())
+      : this.http.post(this.apiUrl + '/tolls/locations', location, this.options());
+  }
 }

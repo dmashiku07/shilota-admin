@@ -17,6 +17,7 @@ import { SettlementHistoryComponent } from './settlement-history/settlement-hist
 import { PaymentRidehistoryComponent } from './payment-ridehistory/payment-ridehistory.component';
 import { LatraComponent } from './latra/latra.component';
 import { DisbursementsComponent } from './disbursements/disbursements.component';
+import { TollsComponent } from './tolls/tolls.component';
 
 const routes: Routes = [
   {
@@ -104,6 +105,7 @@ const routes: Routes = [
         path: 'latra',
         component: LatraComponent,
       },
+      { path: 'tolls', component: TollsComponent },
       {
         path: 'disbursements',
         component: DisbursementsComponent,
