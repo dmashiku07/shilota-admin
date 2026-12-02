@@ -13,6 +13,7 @@ const timezone = require("../utils/timezone");
 const { UAT_RADIUS_OPTIONS_KM, driverMatchesActiveRadius, normalizeActiveRadiusKm } = require("../services/driverDispatchRadiusService");
 const { markNewCashPayment } = require('../services/cashLevyReconciliationWorker');
 const { combineDriverHistory } = require('../services/driverWalletHistory');
+const { rideChargeBreakdown, snapshotRecordedCharges } = require('../services/rideChargeBreakdown');
 const { evaluateRideCreditAtDispatch } = require('../services/driverCreditPolicy');
 
 /* schemas */
@@ -2821,6 +2822,10 @@ router.get('/earnings/:userid', function (req, res) {
         Payments.find(paymentCriteria).sort({ drop_time: -1, _id: -1 }).limit(100).lean().exec(),
         Settlements.find({ driver_id: String(driver._id) }).sort({ created_at: -1, _id: -1 }).limit(100).lean().exec()
       ]);
+      const rideIds = payments.map(payment => String(payment.onride_id || '')).filter(id => /^[a-f\d]{24}$/i.test(id));
+      const ridesForBreakdown = await Rides.find({ _id: { $in: rideIds }, driver_id: String(driver._id) })
+        .select('total booking_fee toll_fee latra_levy').lean().exec();
+      const ridesById = new Map(ridesForBreakdown.map(ride => [String(ride._id), ride]));
 
       const summary = {
         completedRides: payments.length,
@@ -2845,6 +2850,7 @@ router.get('/earnings/:userid', function (req, res) {
           paymentMethod: payment.payment_type || 'unknown',
           status: payment.payment_status || 'pending',
           directToDriver: Number(payment.direct_to_driver) === 1,
+          breakdown: rideChargeBreakdown(ridesById.get(String(payment.onride_id || ''))),
           paidAt: payment.paid_at || payment.drop_time || null
         };
       });
@@ -4073,6 +4079,7 @@ router.post('/completeride', function (req, res) {
                 }
 
                 if (rides.ridestatus !== "cancelled") {
+                  snapshotRecordedCharges(rides, admin);
                   rides.ridestatus = "completed";
                   rides.ridestatusat = timestamp;
                   rides.ride_completed_at = new Date();

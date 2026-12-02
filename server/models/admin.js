@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 // User Schema
 const admin = mongoose.Schema ({
+  booking_fee: { type: Number, default: null },
+  toll_fee: { type: Number, default: null },
   name: {
     type: String,
   },

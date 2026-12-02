@@ -243,7 +243,8 @@ function buildTripPayload(context, overrides) {
     startTime: String(overrides.startTime || formatCetsDateTime(ride.ride_started_at || ride.created_at)).trim(),
     endTime: String(overrides.endTime || formatCetsDateTime(ride.ride_completed_at || ride.ridestatusat || ride.updatedAt || ride.created_at)).trim(),
     totalFareAmount: totalFareAmount,
-    tripDistance: parseInt(typeof overrides.tripDistance !== "undefined" ? overrides.tripDistance : Math.round(parseFloat(ride.ridedistance || 0)), 10),
+    // Driver and stored ride distances are kilometres; CeTS expects metres.
+    tripDistance: parseInt(typeof overrides.tripDistance !== "undefined" ? overrides.tripDistance : Math.round(parseFloat(ride.ridedistance || 0) * 1000), 10),
     rating: parseInt(typeof overrides.rating !== "undefined" ? overrides.rating : (review && typeof review.rating !== "undefined" && review.rating !== null ? review.rating : config.cets.defaultRating), 10),
     driverEarning: driverEarning,
     driverLicenseNumber: String(overrides.driverLicenseNumber || driver.driver_license_number || "").trim(),

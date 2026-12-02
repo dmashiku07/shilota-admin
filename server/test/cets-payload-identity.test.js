@@ -13,3 +13,12 @@ test('vehicle submission prefers the recorded registration plate over a vehicle 
   const payload = cets.buildVehiclePayload(vehicle, { vehicleTypeEnum: 'CAR' });
   assert.equal(payload.vehicleRegistrationNumber, 'T 123 ABC');
 });
+
+test('trip distance is converted from stored kilometres to CeTS metres', () => {
+  const context = {
+    ride: { _id: 'trip-test', pickup_lng: 39, pickup_lat: -6, drop_lng: 39.1, drop_lat: -6.1, ride_started_at: new Date('2026-12-01T10:00:00Z'), ride_completed_at: new Date('2026-12-01T10:30:00Z'), baseprice: 10000, total: 10000, ridedistance: 12.4, registration_plate: 'T 123 ABC', pickup_location: 'A', drop_location: 'B' },
+    driver: { driver_license_number: 'DL-TEST' }, user: { full_name: 'Test Passenger', phone_number: '0712345678' }, vehicle: {}, review: null
+  };
+  assert.equal(cets.buildTripPayload(context, {}).tripDistance, 12400);
+  assert.equal(cets.buildTripPayload(context, { tripDistance: 12345 }).tripDistance, 12345);
+});
