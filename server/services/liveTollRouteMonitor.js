@@ -11,13 +11,21 @@ function createLiveTollRouteMonitor({ rides, calculate = automaticTollForRide, c
     const lat = Number(position && position.lat), lng = Number(position && position.lng), now = clock();
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
     if (lastRun.has(id) && now - lastRun.get(id) < intervalMs) return;
-    // Preserve stop order until the application supplies which stops were passed.
-    if (Array.isArray(ride.ride_stops) && ride.ride_stops.length) return;
     running.add(id); lastRun.set(id, now);
     try {
-      const route = { category_id: ride.category_id, pickup_lat: lat, pickup_lng: lng, drop_lat: ride.drop_lat, drop_lng: ride.drop_lng, ride_stops: [] };
-      const next = await calculate(route);
-      const assessment = decideLiveRoute(ride.toll_assessment, next);
+      let assessment;
+      if (Array.isArray(ride.ride_stops) && ride.ride_stops.length) {
+        // The existing app does not record which stops were visited. Keep the
+        // prior evidence, but do not present the old estimate as a final charge.
+        assessment = { ...ride.toll_assessment, status: ride.toll_assessment.status === 'crossing_unverified' ? 'crossing_unverified' : 'stops_unverified', amount: null, coverage_complete: false };
+      } else {
+        try {
+          const route = { category_id: ride.category_id, pickup_lat: lat, pickup_lng: lng, drop_lat: ride.drop_lat, drop_lng: ride.drop_lng, ride_stops: [] };
+          assessment = decideLiveRoute(ride.toll_assessment, await calculate(route));
+        } catch (_) {
+          assessment = { ...ride.toll_assessment, status: ride.toll_assessment.status === 'crossing_unverified' ? 'crossing_unverified' : 'route_unavailable', amount: null, coverage_complete: false };
+        }
+      }
       await rides.updateOne({ _id: ride._id, ridestatus: 'onride', toll_assessment: ride.toll_assessment }, { $set: { toll_assessment: assessment, toll_fee: assessment.amount } }).exec();
     } finally { running.delete(id); if (lastRun.size > 10000) lastRun.delete(lastRun.keys().next().value); }
   };
