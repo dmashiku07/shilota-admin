@@ -26,4 +26,16 @@ function snapshotRecordedCharges(ride, admin) {
   return ride;
 }
 
-module.exports = { recordedAmount, rideChargeBreakdown, snapshotRecordedCharges };
+function receiptCharges(ride, total) {
+  const breakdown = rideChargeBreakdown(ride);
+  return {
+    basefare: breakdown.fare,
+    booking_fee: breakdown.bookingFee,
+    toll_fee: breakdown.tollFee,
+    latra_levy: breakdown.latraLevy,
+    ride_total: recordedAmount(total),
+    toll_status: ride && ride.toll_assessment && ride.toll_assessment.status || 'unknown'
+  };
+}
+
+module.exports = { recordedAmount, rideChargeBreakdown, snapshotRecordedCharges, receiptCharges };

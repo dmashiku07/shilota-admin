@@ -13,7 +13,7 @@ const timezone = require("../utils/timezone");
 const { UAT_RADIUS_OPTIONS_KM, driverMatchesActiveRadius, normalizeActiveRadiusKm } = require("../services/driverDispatchRadiusService");
 const { markNewCashPayment } = require('../services/cashLevyReconciliationWorker');
 const { combineDriverHistory } = require('../services/driverWalletHistory');
-const { rideChargeBreakdown, snapshotRecordedCharges } = require('../services/rideChargeBreakdown');
+const { rideChargeBreakdown, snapshotRecordedCharges, receiptCharges } = require('../services/rideChargeBreakdown');
 const { evaluateRideCreditAtDispatch } = require('../services/driverCreditPolicy');
 
 /* schemas */
@@ -4235,6 +4235,7 @@ router.post('/completeridedetails', function (req, res) {
                   rideresult.booking_fee = rides.booking_fee == null ? null : rides.booking_fee;
                   rideresult.toll_fee = rides.toll_fee == null ? null : rides.toll_fee;
                   rideresult.latra_levy = rides.latra_levy == null ? null : rides.latra_levy;
+                  Object.assign(rideresult, receiptCharges(rides, getRideFinalAmount(rides, roundCustomerPayableAmount)));
                   rideresult.payment_type = rides.payment_type;
                   rideresult.payment_status = rides.payment_status || "unpaid";
                   rideresult.payment_direct_to_driver = String(rides.payment_direct_to_driver || 0);

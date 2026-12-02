@@ -123,6 +123,7 @@ const {
 const { roundCustomerPayableAmount } = require("../utils/pricing");
 const { getRoadRoute } = require("../services/routeGeometryService");
 const { automaticTollForRide } = require("../services/automaticTollForRide");
+const { receiptCharges } = require("../services/rideChargeBreakdown");
 const {
   applyRideCompletionFinancials,
   buildPaymentDocument,
@@ -5188,6 +5189,7 @@ router.post(
                     rideresult.booking_fee = rides.booking_fee == null ? null : rides.booking_fee;
                     rideresult.toll_fee = rides.toll_fee == null ? null : rides.toll_fee;
                     rideresult.latra_levy = rides.latra_levy == null ? null : rides.latra_levy;
+                  Object.assign(rideresult, receiptCharges(rides, getRideFinalAmount(rides, roundCustomerPayableAmount)));
                     rideresult.payment_type = rides.payment_type;
                     rideresult.payment_status = rides.payment_status || "unpaid";
                     rideresult.payment_direct_to_driver = String(rides.payment_direct_to_driver || 0);
