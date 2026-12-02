@@ -31,6 +31,17 @@ export class TollsComponent implements OnInit {
   get activeCount() { return this.locations.filter(location => location.status === 'active').length; }
   get draftCount() { return this.locations.filter(location => location.status === 'draft').length; }
   get rateCount() { return this.locations.reduce((count, location) => count + (Array.isArray(location.rates) ? location.rates.length : 0), 0); }
+  get ratesByVehicle() {
+    const groups = new Map<string, { name: string; count: number; min: number; max: number }>();
+    for (const location of this.locations) for (const rate of (Array.isArray(location.rates) ? location.rates : [])) {
+      const name = String(rate.vehicle_type || '').trim(), amount = Number(rate.amount);
+      if (!name || rate.amount == null || rate.amount === '' || !Number.isFinite(amount) || amount < 0) continue;
+      const key = name.toLowerCase(), old = groups.get(key);
+      if (old) { old.count++; old.min = Math.min(old.min, amount); old.max = Math.max(old.max, amount); }
+      else groups.set(key, { name, count: 1, min: amount, max: amount });
+    }
+    return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }
   fitLocations() {
     const valid = this.locations.filter(location => location.latitude != null && location.longitude != null && location.latitude !== '' && location.longitude !== '' && Number.isFinite(Number(location.latitude)) && Number.isFinite(Number(location.longitude)) && Math.abs(Number(location.latitude)) <= 90 && Math.abs(Number(location.longitude)) <= 180);
     if (!valid.length) return;
