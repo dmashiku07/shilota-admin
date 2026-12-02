@@ -17,7 +17,9 @@ function rideChargeBreakdown(ride) {
 function snapshotRecordedCharges(ride, admin) {
   for (const field of ['booking_fee', 'toll_fee']) {
     const onRide = recordedAmount(ride[field]);
-    const configured = recordedAmount(admin && admin[field]);
+    // A toll applies only when recorded for this trip; a global value does not
+    // establish that the selected route crossed a toll point.
+    const configured = field === 'booking_fee' ? recordedAmount(admin && admin[field]) : null;
     if (onRide !== null) ride[field] = onRide;
     else if (configured !== null) ride[field] = configured;
   }

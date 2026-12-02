@@ -76,6 +76,19 @@ test("completed paid ride does not add or record tax", function () {
   });
 });
 
+test('customer total adds recorded booking fee and actual trip toll once', function () {
+  const ride = { booking_fee: 500, toll_fee: 300 };
+  const options = { ride, baseFare: 10000, commissionEnabled: false, commissionBands: [], roundCustomerPayableAmount: value => Math.ceil(value / 500) * 500 };
+  applyRideCompletionFinancials(options);
+  assert.equal(ride.final_ride_amount, 10800);
+  assert.equal(ride.total, 10000);
+  applyRideCompletionFinancials(options);
+  assert.equal(ride.final_ride_amount, 10800);
+  const payment = buildPaymentDocument({ ride: { ...ride, _id: 'ride', driver_id: 'driver' }, userId: 'passenger', paymentType: 'cash' });
+  assert.equal(payment.ride_fare, 10800);
+  assert.equal(payment.baseprice, 10000);
+});
+
 test("completed unpaid ride remains unpaid until a payment record is created", function () {
   const ride = {};
   applyRideCompletionFinancials({

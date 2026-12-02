@@ -85,9 +85,10 @@ function applyRideCompletionFinancials(options) {
   );
   const quotedFare = toMoney(baseFare + commissionAmount);
   const roundFn = options.roundCustomerPayableAmount;
-  const finalRideAmount = typeof roundFn === "function"
-    ? toMoney(roundFn(quotedFare))
-    : quotedFare;
+  const hasRecordedCharges = [ride.booking_fee, ride.toll_fee].some(value => value !== null && value !== undefined && value !== "");
+  const finalRideAmount = hasRecordedCharges
+    ? toMoney(quotedFare + toMoney(ride.booking_fee) + toMoney(ride.toll_fee))
+    : (typeof roundFn === "function" ? toMoney(roundFn(quotedFare)) : quotedFare);
 
   ride.total = baseFare;
   ride.baseprice = quotedFare;

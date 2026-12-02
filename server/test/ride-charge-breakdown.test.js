@@ -8,7 +8,8 @@ test('ride breakdown preserves recorded charges and distinguishes missing amount
 });
 
 test('completion preserves actual trip charges, otherwise uses configured charges, and leaves missing charges unset', () => {
-  assert.deepEqual(snapshotRecordedCharges({ booking_fee: 250, toll_fee: null }, { booking_fee: 500, toll_fee: 100 }), { booking_fee: 250, toll_fee: 100 });
+  assert.deepEqual(snapshotRecordedCharges({ booking_fee: 250, toll_fee: null }, { booking_fee: 500, toll_fee: 100 }), { booking_fee: 250, toll_fee: null });
+  assert.deepEqual(snapshotRecordedCharges({ toll_fee: 100 }, { toll_fee: 200 }), { toll_fee: 100 });
   assert.deepEqual(snapshotRecordedCharges({}, {}), {});
   assert.deepEqual(snapshotRecordedCharges({ booking_fee: 0 }, { booking_fee: 500 }), { booking_fee: 0 });
 });
