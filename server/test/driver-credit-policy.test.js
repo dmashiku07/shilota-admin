@@ -2,10 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { cashLevyForFare, evaluateCashRideCredit, evaluateRideCreditAtDispatch } = require('../services/driverCreditPolicy');
 
-test('cash dispatch requires positive credit while other payment methods remain available', () => {
+test('all ride requests require positive driver credit', () => {
   assert.equal(evaluateRideCreditAtDispatch('cash', 0).eligible, false);
   assert.equal(evaluateRideCreditAtDispatch('cash', 1).eligible, true);
-  assert.equal(evaluateRideCreditAtDispatch('wallet', 0).eligible, true);
+  assert.equal(evaluateRideCreditAtDispatch('wallet', 0).eligible, false);
+  assert.equal(evaluateRideCreditAtDispatch('online', 0).eligible, false);
+  assert.equal(evaluateRideCreditAtDispatch('online', 1).eligible, true);
 });
 
 test('cash levy is 0.5 percent of the fare', () => {

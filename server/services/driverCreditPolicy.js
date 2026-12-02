@@ -24,15 +24,11 @@ function evaluateCashRideCredit(paymentType, fare, credit) {
   return { eligible: true, reason: '', requiredCredit };
 }
 
-// At dispatch the final fare may not yet be known. Enforce the agreed
-// positive-credit requirement without treating an estimated total as a fare.
+// Drivers need positive credit to receive any ride, regardless of payment type.
 function evaluateRideCreditAtDispatch(paymentType, credit) {
-  if (String(paymentType || '').trim().toLowerCase() !== 'cash') {
-    return { eligible: true };
-  }
   const balance = Number(credit);
   if (!Number.isFinite(balance) || balance <= 0) {
-    return { eligible: false, code: 'INSUFFICIENT_DRIVER_CREDIT', message: 'Add driver credit before accepting a cash ride.' };
+    return { eligible: false, code: 'INSUFFICIENT_DRIVER_CREDIT', message: 'Add driver credit before receiving rides.' };
   }
   return { eligible: true };
 }

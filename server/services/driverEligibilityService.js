@@ -2,6 +2,7 @@ const config = require("../config");
 const Driver = require("../schema/driver");
 const Rides = require("../schema/rides");
 const Subscription = require("../schema/subscriptions");
+const { evaluateRideCreditAtDispatch } = require('./driverCreditPolicy');
 const {
   getCurrentDriverSubscription,
   expireDriverSubscriptions,
@@ -204,6 +205,8 @@ async function filterEligibleDrivers(drivers, options) {
   if (!Array.isArray(drivers) || drivers.length === 0) {
     return [];
   }
+  drivers = drivers.filter(driver => evaluateRideCreditAtDispatch(null, driver.walletmoney).eligible);
+  if (!drivers.length) return [];
 
   if (!isDriverSubscriptionEnforcementEnabled()) {
     return drivers.filter(function (driver) {

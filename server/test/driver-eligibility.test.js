@@ -18,6 +18,18 @@ const apiRouteSource = fs.readFileSync(
   "utf8"
 );
 
+test('ride matching excludes a zero-credit driver regardless of payment type', async () => {
+  const previous = config.featureFlags.driver_subscriptions_enabled;
+  config.featureFlags.driver_subscriptions_enabled = false;
+  try {
+    const result = await require('../services/driverEligibilityService').filterEligibleDrivers([
+      { _id: 'zero', approval: '1', deletion_status: 0, walletmoney: 0 },
+      { _id: 'positive', approval: '1', deletion_status: 0, walletmoney: 10 }
+    ]);
+    assert.deepEqual(result.map(driver => driver._id), ['positive']);
+  } finally { config.featureFlags.driver_subscriptions_enabled = previous; }
+});
+
 function loadEligibilityService(overrides) {
   const servicePath = require.resolve("../services/driverEligibilityService");
   const subscriptionServicePath = require.resolve("../services/driverSubscriptionService");
