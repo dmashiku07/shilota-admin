@@ -14,6 +14,8 @@ const { UAT_RADIUS_OPTIONS_KM, driverMatchesActiveRadius, normalizeActiveRadiusK
 const { markNewCashPayment } = require('../services/cashLevyReconciliationWorker');
 const { combineDriverHistory } = require('../services/driverWalletHistory');
 const { rideChargeBreakdown, snapshotRecordedCharges } = require('../services/rideChargeBreakdown');
+const { prepareTollReview, confirmTollReview, sameMatchedTolls } = require('../services/tollRideWorkflow');
+const TollLocation = require('../schema/tolllocation');
 const { evaluateRideCreditAtDispatch } = require('../services/driverCreditPolicy');
 
 /* schemas */
@@ -6424,5 +6426,39 @@ riderNotific = function (userIds, message, data) {
       fireBaseAndroid(sendnotifications, message, data);
     });
 };
+
+// Matched rates are a review proposal; only an assigned driver can confirm them.
+router.post('/tolls/review', function (req, res) {
+  passport.authenticate('jwt', { session: false }, async function (_err, driver) {
+    if (!driver) return res.status(401).json({ status: 'false', message: 'Unauthorized access' });
+    try {
+      const ride = await Rides.findOne({ _id: req.body.onride_id, driver_id: String(driver._id), ridestatus: { $in: ['accepted', 'ontheway', 'onride'] } }).lean().exec();
+      if (!ride) return res.status(404).json({ status: 'false', message: 'Active ride not found' });
+      const vehicle = await Vehicles.findOne({ user_id: String(driver._id) }).lean().exec();
+      const coordinates = typeof req.body.coordinates === 'string' ? JSON.parse(req.body.coordinates) : req.body.coordinates;
+      const review = prepareTollReview({ coordinates, locations: await TollLocation.find({ status: 'active' }).lean().exec(), vehicleType: vehicle && vehicle.body_type });
+      if (ride.toll_review && ride.toll_review.status === 'confirmed' && sameMatchedTolls(ride.toll_review, review)) return res.json({ status: 'true', review: ride.toll_review });
+      const updated = await Rides.findOneAndUpdate({ _id: ride._id, driver_id: String(driver._id), ridestatus: { $in: ['accepted', 'ontheway', 'onride'] } }, { $set: { toll_review: review, toll_fee: null, toll_confirmed_at: null } }, { new: true }).lean().exec();
+      if (!updated) return res.status(409).json({ status: 'false', message: 'Ride changed; review again' });
+      return res.json({ status: 'true', review: updated.toll_review });
+    } catch (_) { return res.status(400).json({ status: 'false', message: 'Unable to review this route' }); }
+  })(req, res);
+});
+
+router.post('/tolls/confirm', function (req, res) {
+  passport.authenticate('jwt', { session: false }, async function (_err, driver) {
+    if (!driver) return res.status(401).json({ status: 'false', message: 'Unauthorized access' });
+    try {
+      const ride = await Rides.findOne({ _id: req.body.onride_id, driver_id: String(driver._id), ridestatus: { $in: ['accepted', 'ontheway', 'onride'] } }).lean().exec();
+      if (!ride || !ride.toll_review || ride.toll_review.route_hash !== req.body.route_hash) return res.status(409).json({ status: 'false', message: 'Route changed; review again' });
+      const selected = typeof req.body.selections === 'string' ? JSON.parse(req.body.selections) : req.body.selections;
+      const confirmation = confirmTollReview(ride.toll_review, selected);
+      const review = { ...ride.toll_review, status: 'confirmed', confirmed: confirmation.confirmed };
+      const updated = await Rides.findOneAndUpdate({ _id: ride._id, driver_id: String(driver._id), ridestatus: { $in: ['accepted', 'ontheway', 'onride'] }, 'toll_review.route_hash': req.body.route_hash, 'toll_review.status': 'pending' }, { $set: { toll_review: review, toll_fee: confirmation.amount, toll_confirmed_at: new Date() } }, { new: true }).lean().exec();
+      if (!updated) return res.status(409).json({ status: 'false', message: 'Review changed; try again' });
+      return res.json({ status: 'true', toll_fee: updated.toll_fee, review: updated.toll_review });
+    } catch (_) { return res.status(400).json({ status: 'false', message: 'Unable to confirm tolls; verify the vehicle rates' }); }
+  })(req, res);
+});
 
 module.exports = router;
