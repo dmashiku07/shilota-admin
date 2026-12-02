@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { OperationsReportingService } from '../../../../service/operations-reporting.service';
 
-@Component({ standalone: false, selector: 'app-tolls', templateUrl: './tolls.component.html' })
+@Component({ standalone: false, selector: 'app-tolls', templateUrl: './tolls.component.html', styleUrls: ['./tolls.component.scss'] })
 export class TollsComponent implements OnInit {
   locations: any[] = [];
   selected: any = null;
@@ -9,10 +9,39 @@ export class TollsComponent implements OnInit {
   zoom = 13;
   center = { lat: -6.8592, lon: 39.2998 };
   readonly mapSize = 512;
+  private mapInitialized = false;
 
   constructor(private service: OperationsReportingService) {}
   ngOnInit() { this.load(); }
-  load() { this.service.getTollLocations().subscribe({ next: (data: any) => this.locations = data.locations || [], error: () => this.message = 'Unable to load toll locations.' }); }
+  load() {
+    this.service.getTollLocations().subscribe({
+      next: (data: any) => {
+        this.locations = Array.isArray(data.locations) ? data.locations : [];
+        if (this.message.startsWith('Unable to load')) this.message = '';
+        if (!this.mapInitialized && this.locations.length) { this.fitLocations(); this.mapInitialized = true; }
+      },
+      error: () => this.message = 'Unable to load toll locations. Sign in again and retry.'
+    });
+  }
+  get showDraftMarker() {
+    if (!this.selected || this.selected.latitude == null || this.selected.longitude == null || this.selected.latitude === '' || this.selected.longitude === '') return false;
+    const current = this.locations.find(location => location._id === this.selected._id);
+    return !current || Number(current.latitude) !== Number(this.selected.latitude) || Number(current.longitude) !== Number(this.selected.longitude);
+  }
+  get activeCount() { return this.locations.filter(location => location.status === 'active').length; }
+  get draftCount() { return this.locations.filter(location => location.status === 'draft').length; }
+  get rateCount() { return this.locations.reduce((count, location) => count + (Array.isArray(location.rates) ? location.rates.length : 0), 0); }
+  fitLocations() {
+    const valid = this.locations.filter(location => location.latitude != null && location.longitude != null && location.latitude !== '' && location.longitude !== '' && Number.isFinite(Number(location.latitude)) && Number.isFinite(Number(location.longitude)) && Math.abs(Number(location.latitude)) <= 90 && Math.abs(Number(location.longitude)) <= 180);
+    if (!valid.length) return;
+    const latitudes = valid.map(location => Number(location.latitude)), longitudes = valid.map(location => Number(location.longitude));
+    this.center = { lat: (Math.min(...latitudes) + Math.max(...latitudes)) / 2, lon: (Math.min(...longitudes) + Math.max(...longitudes)) / 2 };
+    this.zoom = valid.length === 1 ? 14 : 3;
+    if (valid.length > 1) for (let candidate = 15; candidate >= 3; candidate--) {
+      this.zoom = candidate;
+      if (valid.every(location => { const p = this.point(location); return p.left >= 40 && p.left <= 472 && p.top >= 40 && p.top <= 472; })) break;
+    }
+  }
   world(lat: number, lon: number) {
     const scale = 256 * Math.pow(2, this.zoom);
     const sin = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180);
@@ -55,6 +84,6 @@ export class TollsComponent implements OnInit {
   addRate() { this.selected.rates.push({ vehicle_type: '', amount: null, source: '' }); }
   save() {
     this.message = '';
-    this.service.saveTollLocation(this.selected).subscribe({ next: () => { this.message = 'Toll location saved.'; this.load(); }, error: (error) => this.message = error?.error?.message || 'Unable to save toll location.' });
+    this.service.saveTollLocation(this.selected).subscribe({ next: (data: any) => { this.selected = data.location || this.selected; this.centerOnSelected(); this.mapInitialized = true; this.message = 'Toll location saved.'; this.load(); }, error: (error) => this.message = error?.error?.message || 'Unable to save toll location.' });
   }
 }

@@ -1,14 +1,25 @@
 <section class="container-fluid py-3">
   <div class="d-flex justify-content-between align-items-center"><div><h2>Toll locations</h2><p>Manage verified toll points and vehicle rates.</p></div><button class="btn btn-primary" (click)="add()">+ Add toll location</button></div>
   <p *ngIf="message" role="status">{{ message }}</p>
+  <div class="toll-summary" aria-label="Toll overview">
+    <div><strong>{{ locations.length }}</strong><span>Locations</span></div>
+    <div><strong>{{ activeCount }}</strong><span>Active</span></div>
+    <div><strong>{{ draftCount }}</strong><span>Draft</span></div>
+    <div><strong>{{ rateCount }}</strong><span>Vehicle rates</span></div>
+  </div>
   <div class="row"><div class="col-lg-7">
     <div style="position:relative;width:512px;max-width:100%;aspect-ratio:1;overflow:hidden;background:#e8edf0" (click)="setMapPoint($event)" aria-label="Toll location map">
       <img *ngFor="let tile of tiles" [src]="tile.url" [style.left.%]="tile.left / 512 * 100" [style.top.%]="tile.top / 512 * 100" style="position:absolute;width:50%;height:50%" alt="">
-      <ng-container *ngFor="let location of locations"><button *ngIf="point(location).left >= 0 && point(location).left <= 512 && point(location).top >= 0 && point(location).top <= 512" type="button" [style.left.%]="point(location).left / 512 * 100" [style.top.%]="point(location).top / 512 * 100" style="position:absolute;transform:translate(-50%,-100%);border:0;background:#ec4e12;color:white;border-radius:50%;width:28px;height:28px" [title]="markerSummary(location)" (click)="select(location, $event)">●</button></ng-container>
-      <div style="position:absolute;top:8px;left:8px" (click)="$event.stopPropagation()"><button class="btn btn-light" (click)="changeZoom(1)">+</button><button class="btn btn-light" (click)="changeZoom(-1)">−</button></div>
+      <ng-container *ngFor="let location of locations">
+        <button *ngIf="point(location).left >= 0 && point(location).left <= 512 && point(location).top >= 0 && point(location).top <= 512" type="button" class="toll-marker" [class.toll-marker-active]="location.status === 'active'" [style.left.%]="point(location).left / 512 * 100" [style.top.%]="point(location).top / 512 * 100" [attr.aria-label]="markerSummary(location)" (click)="select(location, $event)">
+          <span class="toll-pin" aria-hidden="true">●</span><span class="toll-tooltip">{{ markerSummary(location) }}</span>
+        </button>
+      </ng-container>
+      <button *ngIf="showDraftMarker && point(selected).left >= 0 && point(selected).left <= 512 && point(selected).top >= 0 && point(selected).top <= 512" type="button" class="toll-marker" [style.left.%]="point(selected).left / 512 * 100" [style.top.%]="point(selected).top / 512 * 100" aria-label="Selected unsaved toll location" (click)="$event.stopPropagation()"><span class="toll-pin" aria-hidden="true">●</span><span class="toll-tooltip">Selected location — save to add it</span></button>
+      <div class="map-controls" (click)="$event.stopPropagation()"><button class="btn btn-light" (click)="changeZoom(1)">+</button><button class="btn btn-light" (click)="changeZoom(-1)">−</button><button class="btn btn-light" (click)="fitLocations()">Show all</button></div>
       <small style="position:absolute;bottom:0;right:0;background:white">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></small>
     </div><p>Choose a location or click the map to place the selected toll point. Only verified active locations and applicable rates are used for route estimates.</p>
-    <div class="list-group"><button type="button" *ngFor="let location of locations" class="list-group-item list-group-item-action" (click)="select(location); centerOnSelected()">{{ markerSummary(location) }}</button></div>
+    <h3 class="mt-3">All toll locations</h3><p *ngIf="!locations.length">No toll locations are recorded yet.</p><div class="list-group"><button type="button" *ngFor="let location of locations" class="list-group-item list-group-item-action" (click)="select(location); centerOnSelected()">{{ markerSummary(location) }}</button></div>
   </div><div class="col-lg-5"><div *ngIf="selected" class="card p-3"><h3>Toll details</h3>
     <label>Name<input class="form-control" [(ngModel)]="selected.name"></label>
     <label>Latitude<input type="number" class="form-control" [(ngModel)]="selected.latitude"></label>

@@ -1,0 +1,12 @@
+.toll-summary { display:flex; flex-wrap:wrap; gap:12px; margin: 0 0 16px; }
+.toll-summary div { min-width:100px; padding:10px 14px; background:#fff5ef; border-radius:8px; }
+.toll-summary strong,.toll-summary span { display:block; }
+.toll-summary strong { color:#c5380b; font-size:20px; }
+.toll-summary span { font-size:12px; color:#555; }
+.toll-marker { position:absolute; transform:translate(-50%,-100%); border:0; background:transparent; padding:0; z-index:2; cursor:pointer; }
+.toll-pin { display:block; width:28px; height:28px; background:#ef501e; color:white; border:2px solid white; border-radius:50% 50% 50% 0; transform:rotate(-45deg); box-shadow:0 2px 5px #0008; font-size:12px; line-height:24px; }
+.toll-marker-active .toll-pin { background:#166c46; }
+.toll-tooltip { display:none; position:absolute; bottom:36px; left:50%; transform:translateX(-50%); background:#222; color:white; padding:7px 10px; border-radius:6px; min-width:155px; max-width:230px; white-space:normal; font-size:12px; text-align:left; box-shadow:0 2px 6px #0005; }
+.toll-marker:hover, .toll-marker:focus { z-index:5; }
+.toll-marker:hover .toll-tooltip, .toll-marker:focus .toll-tooltip { display:block; }
+.map-controls { position:absolute; top:8px; left:8px; z-index:3; }
