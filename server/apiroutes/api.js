@@ -3133,12 +3133,15 @@ router.post(
           }
 	          req.body.ridestatusat = timestamp;
 	          const saveRide = function () {
-	            let newRides = new Rides(req.body);
-              if (isPassengerBroadcast) {
-                return Promise.resolve(newRides);
-              }
-	            prepareDriverPricedRidePayload(newRides, new Date());
-              return Promise.resolve(newRides);
+	            const rideInput = { ...req.body };
+              for (const field of ['booking_fee', 'toll_fee', 'toll_review', 'toll_confirmed_at', 'toll_confirmed_entries', 'latra_levy']) delete rideInput[field];
+	            let newRides = new Rides(rideInput);
+              return Admin.findOne().lean().exec().then(function (settings) {
+                const amount = settings && settings.booking_fee;
+                if (amount !== null && typeof amount !== 'undefined' && Number.isFinite(Number(amount)) && Number(amount) >= 0) newRides.booking_fee = Number(amount);
+                if (!isPassengerBroadcast) prepareDriverPricedRidePayload(newRides, new Date());
+                return newRides;
+              });
             };
 
             const prepareAndSaveRide = function () {
@@ -3469,6 +3472,10 @@ router.post(
                   rideresult.onride_otp = rides.onride_otp;
 	                  rideresult.driver_name = rides.driver_id.full_name;
 	                  rideresult.final_agreed_price = rides.final_agreed_price;
+	                  rideresult.booking_fee = rides.booking_fee == null ? null : rides.booking_fee;
+	                  rideresult.toll_fee = rides.toll_fee == null ? null : rides.toll_fee;
+	                  rideresult.toll_status = rides.toll_review && rides.toll_review.status || 'unknown';
+	                  rideresult.customer_total = getRideFinalAmount(rides, roundCustomerPayableAmount);
 	                  rideresult.final_agreed_currency = rides.final_agreed_currency || "TZS";
 	                  rideresult.pricing_mode = rides.pricing_mode || "platform";
                   if (typeof rides.driver_id.rating == "undefined") {

@@ -54,12 +54,15 @@ function getRideFinalAmount(ride, roundCustomerPayableAmount) {
   // offer while the ride is still accepted/on the way/in progress.
   const agreedAmount = Number(ride && ride.final_agreed_price);
   if (Number.isFinite(agreedAmount) && agreedAmount > 0) {
-    return toMoney(agreedAmount);
+    return toMoney(agreedAmount + toMoney(ride.booking_fee) + toMoney(ride.toll_fee));
   }
 
   const quotedFare = toMoney(ride && ride.baseprice);
   const taxAmount = toMoney(ride && ride.tax);
   const rawTotal = quotedFare + taxAmount;
+  if (ride && [ride.booking_fee, ride.toll_fee].some(value => value !== null && value !== undefined && value !== "")) {
+    return toMoney(rawTotal + toMoney(ride.booking_fee) + toMoney(ride.toll_fee));
+  }
   if (typeof roundCustomerPayableAmount === "function") {
     return toMoney(roundCustomerPayableAmount(rawTotal));
   }

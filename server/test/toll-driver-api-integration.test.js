@@ -31,5 +31,8 @@ test('only the assigned driver can confirm a matching toll for an active ride', 
     assert.equal(confirmed.toll_fee, 300);
     assert.equal((await Ride.findById(ride).lean().exec()).toll_fee, 300);
     assert.equal((await send(driver, 'confirm', { onride_id: String(ride), route_hash: review.review.route_hash, selections: [String(toll)] })).status, 400);
+    const reroute = await (await send(driver, 'review', { onride_id: String(ride), coordinates: [[39.4, -6.8], [39.5, -6.8]] })).json();
+    assert.equal(reroute.review.status, 'unknown');
+    assert.equal((await Ride.findById(ride).lean().exec()).toll_fee, 300);
   } finally { await new Promise(resolve => listener.close(resolve)); await mongoose.connection.dropDatabase(); await mongoose.disconnect(); }
 });

@@ -6437,8 +6437,8 @@ router.post('/tolls/review', function (req, res) {
       const vehicle = await Vehicles.findOne({ user_id: String(driver._id) }).lean().exec();
       const coordinates = typeof req.body.coordinates === 'string' ? JSON.parse(req.body.coordinates) : req.body.coordinates;
       const review = prepareTollReview({ coordinates, locations: await TollLocation.find({ status: 'active' }).lean().exec(), vehicleType: vehicle && vehicle.body_type });
-      if (ride.toll_review && ride.toll_review.status === 'confirmed' && sameMatchedTolls(ride.toll_review, review)) return res.json({ status: 'true', review: ride.toll_review });
-      const updated = await Rides.findOneAndUpdate({ _id: ride._id, driver_id: String(driver._id), ridestatus: { $in: ['accepted', 'ontheway', 'onride'] } }, { $set: { toll_review: review, toll_fee: null, toll_confirmed_at: null } }, { new: true }).lean().exec();
+      if (ride.toll_review && sameMatchedTolls(ride.toll_review, review)) return res.json({ status: 'true', review: ride.toll_review });
+      const updated = await Rides.findOneAndUpdate({ _id: ride._id, driver_id: String(driver._id), ridestatus: { $in: ['accepted', 'ontheway', 'onride'] } }, { $set: { toll_review: review } }, { new: true }).lean().exec();
       if (!updated) return res.status(409).json({ status: 'false', message: 'Ride changed; review again' });
       return res.json({ status: 'true', review: updated.toll_review });
     } catch (_) { return res.status(400).json({ status: 'false', message: 'Unable to review this route' }); }
@@ -6452,9 +6452,9 @@ router.post('/tolls/confirm', function (req, res) {
       const ride = await Rides.findOne({ _id: req.body.onride_id, driver_id: String(driver._id), ridestatus: { $in: ['accepted', 'ontheway', 'onride'] } }).lean().exec();
       if (!ride || !ride.toll_review || ride.toll_review.route_hash !== req.body.route_hash) return res.status(409).json({ status: 'false', message: 'Route changed; review again' });
       const selected = typeof req.body.selections === 'string' ? JSON.parse(req.body.selections) : req.body.selections;
-      const confirmation = confirmTollReview(ride.toll_review, selected);
+      const confirmation = confirmTollReview(ride.toll_review, selected, ride.toll_confirmed_entries || []);
       const review = { ...ride.toll_review, status: 'confirmed', confirmed: confirmation.confirmed };
-      const updated = await Rides.findOneAndUpdate({ _id: ride._id, driver_id: String(driver._id), ridestatus: { $in: ['accepted', 'ontheway', 'onride'] }, 'toll_review.route_hash': req.body.route_hash, 'toll_review.status': 'pending' }, { $set: { toll_review: review, toll_fee: confirmation.amount, toll_confirmed_at: new Date() } }, { new: true }).lean().exec();
+      const updated = await Rides.findOneAndUpdate({ _id: ride._id, driver_id: String(driver._id), ridestatus: { $in: ['accepted', 'ontheway', 'onride'] }, 'toll_review.route_hash': req.body.route_hash, 'toll_review.status': 'pending' }, { $set: { toll_review: review, toll_fee: confirmation.amount, toll_confirmed_at: new Date(), toll_confirmed_entries: confirmation.confirmed } }, { new: true }).lean().exec();
       if (!updated) return res.status(409).json({ status: 'false', message: 'Review changed; try again' });
       return res.json({ status: 'true', toll_fee: updated.toll_fee, review: updated.toll_review });
     } catch (_) { return res.status(400).json({ status: 'false', message: 'Unable to confirm tolls; verify the vehicle rates' }); }

@@ -118,6 +118,10 @@ test("accepted offer ride displays its agreed price before completion", function
   assert.equal(getRideFinalAmount(ride), 5000);
 });
 
+test('active trip total includes its recorded charges and not its levy', function () {
+  assert.equal(getRideFinalAmount({ final_agreed_price: 10000, booking_fee: 500, toll_fee: 300, latra_levy: 50 }), 10800);
+});
+
 test("completed amount takes precedence over the earlier agreed offer", function () {
   const ride = {
     ridestatus: "completed",

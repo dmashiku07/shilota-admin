@@ -28,3 +28,11 @@ test('unknown and ambiguous rates cannot become a confirmed charge', () => {
   assert.equal(noMatch.status, 'unknown');
   assert.throws(() => confirmTollReview(noMatch, []));
 });
+
+test('a toll already recorded as paid remains in the total after a route change', () => {
+  const prior = [{ id: 'old', name: 'Previously paid', amount: 100 }];
+  const review = prepareTollReview({ coordinates, locations: [location], vehicleType: 'car' });
+  const result = confirmTollReview(review, ['bridge'], prior);
+  assert.equal(result.amount, 400);
+  assert.throws(() => confirmTollReview(review, ['bridge'], result.confirmed), /already been recorded/);
+});
