@@ -129,6 +129,7 @@ module.exports = {
   },
   featureFlags: featureFlags,
   cets: {
+    operator: process.env.CETS_OPERATOR || localConfig.cetsOperator || "",
     enabled: (process.env.CETS_ENABLED || localConfig.cetsEnabled || "false").toLowerCase() === "true",
     baseUrl: process.env.CETS_BASE_URL || localConfig.cetsBaseUrl || "",
     audience: process.env.CETS_AUDIENCE || localConfig.cetsAudience || process.env.CETS_BASE_URL || localConfig.cetsBaseUrl || "",
