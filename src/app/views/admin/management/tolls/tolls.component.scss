@@ -10,3 +10,10 @@
 .toll-marker:hover, .toll-marker:focus { z-index:5; }
 .toll-marker:hover .toll-tooltip, .toll-marker:focus .toll-tooltip { display:block; }
 .map-controls { position:absolute; top:8px; left:8px; z-index:3; }
+
+.toll-map { touch-action: none; cursor: grab; }
+.toll-map:active { cursor: grabbing; }
+.toll-search { margin: 0 0 12px; }
+.toll-search label { display:block; font-weight:600; }
+.toll-search div { display:flex; gap:8px; }
+.toll-search input { flex:1; }

@@ -39,6 +39,8 @@ export class OperationsReportingService {
     return this.http.get(this.apiUrl + '/disbursements', this.options(params));
   }
 
+  getTollVehicleTypes() { return this.http.get(this.apiUrl + '/tolls/vehicle-types', this.options()); }
+  searchTollPlaces(query: string) { return this.http.get(this.apiUrl + '/tolls/search', this.options({ q: query })); }
   getTollLocations() { return this.http.get(this.apiUrl + '/tolls/locations', this.options()); }
   saveTollLocation(location: any) {
     const id = location._id;
